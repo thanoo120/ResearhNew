@@ -1,0 +1,90 @@
+{
+ "version": "V3 Day-3 training specification 1.0 (2026-12-16)",
+ "status": "PROPOSED 2026-12-16 (written before any Day-3 feature or result exists). Feature extraction may run now (it implements PROTOCOL_V3_DEV.md §6/§11 as approved); model fitting (global_head/v3_train.py) refuses to start until the owner approves THIS file's sha256 (notebook APPROVE_DAY3_SPEC = True, or approval in chat recorded in config/approvals_v3.json). It operationalises PROTOCOL §5 (CF ablation), §7 (candidates, selection measure) and the frozen criteria (config/v3_dev_criteria.json, unchanged).",
+ "criteria": "config/v3_dev_criteria.json draft 4, APPROVED c5ec4e42d252 (not modified)",
+ "extraction": {
+  "v3_dev": {
+   "data": "every row of MyDrive/AAWF_indicator_v3/day2_dev/store/manifest.jsonl (A 2100, A_reenc 600, F 1498, P 600, of_real 600, of_fake 600 = 5998 images)",
+   "conditions": "K_TRAIN_V3 (18: clean + 11 V2 + webp_q90, webp_q70, webp_q50, avif_q60, avif_q40, resize0.75+webp_q70)",
+   "path": "condition applied to the stored original at native resolution (EXIF orientation first), then V2 normalise to 512 (the pilot's upload-realistic path, PROTOCOL §6); clean row must equal the store's normalised file (sha256)",
+   "rows": 107964
+  },
+  "v2_ext": {
+   "data": "the V2 development image rows (features/traindev_v1: 2,750 from MyDrive/AAWF_indicator_v2/traindev_v1/traindev; features/v1_250src: 1,000 from MyDrive/AAWF_indicator_v1/devgen; 3,749 unique sha256)",
+   "conditions": "only the six new codec conditions (webp_q90, webp_q70, webp_q50, avif_q60, avif_q40, resize0.75+webp_q70); the 15 V2 conditions are reused",
+   "path": "as V2 extracted them: condition applied to the stored file, no re-normalisation (V2 stored normalised 512 PNGs; no originals exist, PROTOCOL §4 limitation)",
+   "rows": 22500
+  },
+  "backbones": {"clip_l14": ["single", "multicrop"], "clip_b32": ["single"], "dino_b": ["single"]},
+  "cpu_features": ["forensic16 (exact V1 implementation)", "context (14 AAWF statistics)"],
+  "not_extracted_now": "K_UNK_V3 rows (Day 5, dev_eval only, if needed); native-resolution patch features (Day 4)",
+  "dtype": "float16 on the GPU, as V2"
+ },
+ "features": {
+  "clip_l14_multi": ["clip_l14__multicrop__emb"],
+  "clip_l14_single": ["clip_l14__single__emb"],
+  "clip_b32_single": ["clip_b32__single__emb"],
+  "dino_b_single": ["dino_b__single__emb", "dino_b__single__patchmean"],
+  "pooling": "multicrop [mean, max] over the 6 views (V2 select.pool); single views as stored; parts concatenated"
+ },
+ "rows": {
+  "role": "train role only (v3data.role_of(group)); calibration and dev_eval are not touched on Day 3",
+  "positives": "photo full-AI (criteria common.photo_full_positives): V3 F, V3 of_fake, V2 cf_fake, V2 of_fake, V1 F",
+  "negatives": "criteria common.photo_negative_sources: open_images = V3 A (pair and partial sources) + V1 A and N; openfake_real = V3 + V2 of_real; community_forensics = V2 cf_real",
+  "not_used_on_day3": "partial images (V3 P, V1 P) and V3 A_reenc: they belong to the Day-4 local branch and G5; they are neither positives nor negatives of the global photo head or of G3/G4",
+  "two_unpaired_authentic_sources": "the 2 Open Images pair sources whose FLUX.1-schnell image was rejected by the generation gate stay authentic negatives in their own group and role (rules: no replacement)"
+ },
+ "training": {
+  "conditions": ["clean", "jpeg60", "jpeg80", "resize0.5", "resize0.75", "resize1.5", "crop0.8", "crop0.6", "blur0.4", "blur0.8", "noise2", "noise4", "webp_q90", "webp_q70", "webp_q50", "avif_q60", "avif_q40", "resize0.75+webp_q70"],
+  "augment_per_image": 3,
+  "augment_rule": "each training image contributes its clean row plus the 3 non-clean K_TRAIN_V3 conditions with the smallest sha256('aawf_v3|aug|' + image sha256 + '|' + condition) (fixed per image; 4 rows per image instead of 18, so the nested x LOGO grid fits the Day-3 budget); thresholds and G3 use clean rows; G4 scores every condition of the outer-test images",
+  "photo_head": "fitted on photo rows",
+  "shared_head": "fitted on photo rows + V2 graphic rows (G, G_ofm fully AI = positives; H, Ng = negatives; M partial graphics are not used), evaluated on photo rows only"
+ },
+ "classifiers": {
+  "lr": "L2 logistic regression on standardised features (V2 TorchLR objective on the GPU, sklearn on CPU); score = logit; C grid [1e-4, 1e-3, 1e-2, 1e-1] (PROTOCOL §7)",
+  "mlp": "one hidden layer 256, ReLU, dropout 0.2, AdamW lr 1e-3, weight decay 1e-4, 30 epochs, batch 512, seed 0; score = logit",
+  "hgb": "StandardScaler + PCA 64 (randomised, seed 0) + HistGradientBoostingClassifier(max_iter 200, learning_rate 0.1, 31 leaves, no early stopping, seed 0); score = decision function"
+ },
+ "selection": {
+  "measure": "PROTOCOL §7 (fixed): mean over modern families of LOGO TPR at the nested threshold (criteria G3 b_logo); modern = criteria common.families with >= 10 train-role full-AI photo images",
+  "modern_min_images": 10,
+  "tie": 0.01,
+  "tie_break": "cheaper candidate: backbone cost (V2 params_m x views), then classifier (lr < mlp < hgb)",
+  "lr_C": [0.0001, 0.001, 0.01, 0.1],
+  "stage1_features": ["clip_l14_multi", "clip_l14_single", "clip_b32_single", "dino_b_single"],
+  "combine_with": "dino_b_single",
+  "stages": [
+   "stage 1: the 4 features x LR C grid (16 candidates; CF included, photo head), then combined = best CLIP feature + dino_b_single at each C (4 candidates); winner W1 = best M",
+   "stage 2a: W1's feature with lr (W1's C), mlp, hgb (CF included, photo head) -> best M (ties -> lr < mlp < hgb)",
+   "stage 2b: that classifier with CF include / exclude / cap25 -> CF rule below",
+   "stage 2c: that candidate as a shared photo+graphic head; adopted only if its M exceeds the photo head's by more than 0.01",
+   "final: G3 (a)-(e) and G4 for the chosen candidate; GAN families' LOGO TPR reported (not in M)"
+  ],
+  "note": "each candidate is evaluated by the full criteria procedure: main nested run (5 outer x (5 inner + 1) fits) + one nested LOGO run per modern family; selection never uses calibration, dev_eval or pilot data"
+ },
+ "community_forensics": {
+  "modes": {
+   "include": "CF rows (cf_real, cf_fake) fitted like every other source",
+   "exclude": "CF rows never fitted",
+   "cap25": "CF groups kept in sha256('aawf_v3|cfcap|' + group) order until CF negative images are at most 25 % of the photo negative images of the train-role fitting pool (PROTOCOL §5 'down-weighted to <= 25 % of photo negatives'); the same kept fraction of CF fake groups"
+  },
+  "cap_fraction": 0.25,
+  "always": "in every mode CF negatives are scored in the inner folds (enter the nested threshold) and in the outer test folds (criteria community_forensics_rule)",
+  "decision": {
+   "rule": "PROTOCOL §5: CF is used in the photo head only if per-source FPR and modern-family TPR do not get worse. Operationalised: include / cap25 is admissible only if, against exclude, M is not lower by more than m_tol AND no negative source's outer FPR is higher by more than fpr_tol; among exclude and the admissible modes the highest M wins; ties within 'tie' go to the first mode in tie_order (less CF first)",
+   "m_tol": 0.01,
+   "fpr_tol": 0.01,
+   "tie": 0.01,
+   "tie_order": ["exclude", "cap25", "include"]
+  }
+ },
+ "families": "eval/families_v3.py (criteria common.families): V2 select.family on the normalised name + playground + sd-3 -> sd3; GAN names and CF architecture 'gan' -> GAN; SD-1.x names and Community Forensics repo ids without 'xl' -> sd1-finetunes (with 'xl' -> sdxl); other OpenFake generators by name. The family table is written to families.json before any fit.",
+ "criteria_interaction_for_owner": {
+  "issue": "criteria common.families makes a family 'modern' at >= 10 train-role images, while common.minimum_n makes any rate on < 30 images 'not evaluable' = NOT MET. Expected from the Day-2 composition (V3 rows only): chroma ~14, cyberrealistic-pony-v14.0 ~12, grok-2-image-1212 ~11, qwen-image ~10, sd-turbo ~10 (+ a few V2 OpenFake rows). Read literally, G3 (b) is then NOT MET by construction (its minimum is not evaluable), whatever the detector does.",
+  "implemented": "literally, as frozen: G3 b_met = false when any modern family has n < 30; the mean/min over evaluable families only is written as 'b_descriptive_evaluable_only' (descriptive, never a gate). M (selection) averages all modern families, as PROTOCOL §7 says.",
+  "decision_needed": "owner: keep as frozen, or approve a recorded amendment BEFORE G3 is computed (e.g. G3 (b) over families with >= 30 train-role images). No amendment is applied by Claude."
+ },
+ "g3_v2_comparator": "eval/v2_comparator.py: frozen V2 bundle (sha256 7c09d65b / 10bd30b3, V2 freeze 2026-12-10). (d) same nested procedure on its own scores (frozen: inner scores = its scores); (e) original operating point s = (p - 0.3342) / 0.3414 > t_detect 1.959, i.e. p > 1.0029, which no probability can exceed: the frozen V2 photo head can never flag a photo at its original threshold (consistent with the V2 sealed aggregate 'photo detects 0'); (e) will therefore report TPR 0 / FPR 0.",
+ "compute_estimate": "stage 1: 20 LR candidates x (30 + 30 x ~7 modern families) fits on ~20k rows (~0.5 s each on an L4) ~ 1.5-2 GPU-h; stage 2: MLP (~3 s per fit) and HGB (CPU, ~4 s per fit) ~ 1-2 h; final + probes < 0.5 h. Replaced by the measured times in the notebook."
+}

@@ -1,0 +1,220 @@
+{
+ "version": "V3-dev-criteria draft 4 (2026-12-14) = draft 3 + the owner's seven clarifications of 2026-12-14; drafts 1-3 kept in _versions/",
+ "status": "FROZEN 2026-12-14: approved by the owner on 2026-12-14 as draft 4 (draft 3 plus the seven clarifications and the G2 positive control); approval and sha256 recorded in config/approvals_v3.json. Never changed after examining development results: a failed criterion is reported and the plan revised, never the criterion.",
+ "n_gates": 9,
+ "gate_ids": [
+  "G0",
+  "G1",
+  "G2",
+  "G3",
+  "G4",
+  "G5",
+  "G6",
+  "G7",
+  "G8"
+ ],
+ "scope": "Development go/no-go gates on V3 DEVELOPMENT data only (never the pilot, never V2 sealed data). They decide whether a stage proceeds. They are development diagnostics, not evaluation claims.",
+ "changes_from_draft_2": [
+  "Every gate now has an exact calculation rule (data, unit, folds, threshold, statistic, minimum n, not-evaluable rule).",
+  "Three source-grouped roles (rules file: train 60 % / calibration 20 % / dev_eval 20 %, by hash of the group). G3-G5 use train-role groups only; G6 sets thresholds on calibration and MEASURES on dev_eval. Draft 2's G6 measured FPR on the calibration split itself (in-sample), the error Day 1 exposed.",
+  "Nested threshold made exact: per negative source, the 95th percentile of inner out-of-fold scores; the threshold is the maximum over sources.",
+  "G7 parity uses 50 images (draft 2: 32, where 0.98 would have meant 32/32).",
+  "G2 features, probe and families stated exactly."
+ ],
+ "common": {
+  "unit": "one image in the clean condition (normalised 512 PNG) unless a gate names conditions",
+  "photo_negative_sources": {
+   "open_images": "V3 A (pair and partial sources) + V1 A and N",
+   "openfake_real": "V3 of_real (validation) + V2 of_real",
+   "community_forensics": "V2 cf_real (FFHQ, LandscapesHQ)"
+  },
+  "photo_full_positives": "V3 F (5 or 4 generators) + V3 of_fake + V2 cf_fake, of_fake, V1 F",
+  "photo_partial_positives": "V3 P + V1 P (ai_spliced); region = share of AI pixels in the 512 centre square",
+  "outer_folds": "fold(group) = int(sha256('aawf_v3|fold|' + group)[:8], 16) % 5, train-role groups only; no group on both sides",
+  "inner_folds": "inside each outer training set: int(sha256('aawf_v3|inner|' + group)[:8], 16) % 5",
+  "nested_threshold": "fit the candidate on 4 inner folds, score the 5th, repeat: inner out-of-fold scores for every outer-training row. For each photo negative source take the 95th percentile (numpy 'higher') of its inner out-of-fold scores; threshold t = the maximum over sources. Refit on the whole outer training set, score the outer test fold, flag score >= t. No outer-test information is used. The three negative sources always take part (Community Forensics rule).",
+  "pooling": "counts are summed over the 5 outer folds before a rate is computed (k / n)",
+  "minimum_n": "a rate on fewer than 30 images is 'not evaluable' and the criterion counts as NOT MET",
+  "families": "V2 global_head/select.py family() on the normalised name (eval/families.norm), with V3 additions: 'playground' -> playground, 'sd-3' -> sd3. Modern families: diffusion/transformer families (sdxl, sd2, sd3, flux, pixart, playground, dit, Stable-Diffusion-1.x fine-tunes pooled as 'sd1-finetunes', other OpenFake open generators by name) with >= 10 train-role full-AI images. GAN families (biggan, progan, stylegan*, styleganxl, stylesanxl, styleswin) are reported separately and are not in the G3 mean.",
+  "intervals": "Clopper-Pearson 95 % where stated"
+ },
+ "gates": [
+  {
+   "id": "G0",
+   "day": 1,
+   "what": "reuse",
+   "criterion": "V2 development features of traindev_v1 and v1_250src present, row counts consistent, all values finite; global_oof.npy sha256 equals the V2 model freeze",
+   "status": "MET 2026-12-13 (results/day1/inventory.json)",
+   "on_fail": "re-extract or use V3 data only"
+  },
+  {
+   "id": "G1",
+   "day": 2,
+   "what": "data integrity",
+   "stops_pipeline": true,
+   "data": "every row of the V3 development store (A, A_reenc, F, P, of_real, of_fake) and the V2 traindev registry",
+   "calculation": {
+    "v2_sealed_sha256": "rows whose original or normalised sha256 is in the V2 sealed list",
+    "v2_sealed_ids": "rows whose group / source ids / OpenFake row id / prompt hash is in the V2 sealed list (group ids mapped to 'openimages:<id>')",
+    "pilot_sha256": "rows whose original or normalised sha256 is in config/v3_pilot_exclusions.json",
+    "pilot_ids_or_prompts": "rows sharing a source id, OpenFake row id, OpenFake prompt hash or V3 prompt hash with the pilot",
+    "pilot_phash_le_8": "rows whose normalised pHash is within Hamming 8 of any pilot image or pilot source photo",
+    "unseen_family_rows_v3": "V3 rows of any unseen-test family (eval/families.py UNSEEN_FAMILIES: kandinsky, gpt-image, midjourney, nano-banana, gemini, imagen, ideogram, recraft, z-image)",
+    "unseen_family_rows_v2_traindev": "V2 traindev rows of those families",
+    "groups_in_more_than_one_role": "groups whose rows carry different roles",
+    "cross_group_near_duplicates_phash_le_8": "pairs of V3 rows from DIFFERENT groups with pHash Hamming <= 8",
+    "rows_without_role": "V3 rows with no role",
+    "pilot_vs_*": "the eight part-B counts (v1_and_external_sha256 / _ids / _phash_le_8, v2_traindev_sha256 / _ids / _phash_le_8, v2_sealed_sha256 / _ids)"
+   },
+   "criterion": "every count of parts A and B equals 0",
+   "on_fail": "STOP: fix the data; no feature extraction",
+   "limit": "a pHash check against V2 sealed images is impossible (identifier-only list); V2 sealed sources are excluded by id, sha256 and prompt hash",
+   "parts": {
+    "A": "V3 development data vs the V2 sealed list, the sealed pilot and the unseen-test families (calculation below)",
+    "B": "the pilot images AND every source photo the pilot used vs: the V1/external exclusion list (sha256, ids, pHash <= 8), the V2 development registry (sha256, ids, pHash <= 8; the V2 comparator's training data) and the V2 sealed list (sha256, ids). Computed when the pilot is sealed (sealing is refused unless all counts are 0) and again in G1."
+   }
+  },
+  {
+   "id": "G2",
+   "day": 2,
+   "what": "processing-history shortcut",
+   "stops_pipeline": true,
+   "data": "V3 development rows; families: oi_pairs (A of pair sources vs F), oi_partial (A of partial sources vs P), oi_partial_reenc (A_reenc vs P), openfake_pairs (of_real vs of_fake), photo_pooled (A, F, P, of_real, of_fake)",
+   "features": "of the STORED ORIGINAL file: width, height, aspect ratio, area, format, JPEG quality estimate (V2 jpeg_quality_estimate; -1 if not JPEG), chroma subsampling (-1 if not JPEG)",
+   "calculation": "label = AI involved; HistGradientBoostingClassifier(max_iter=200, random_state=0); GroupKFold(5) by probe group (the source group; an OpenFake fake and the real whose history it carries form one probe group, because they share the probed features by construction), rows in manifest order; out-of-fold ROC-AUC; statistic = max(AUC, 1 - AUC)",
+   "criterion": "max(AUC, 1 - AUC) <= 0.60 in each of the five families (direction-independent: a probe that predicts the label in reverse also fails), AND the family's positive control reaches max(AUC, 1 - AUC) >= 0.95. Positive control: the same probe, rows, groups and folds, with the JPEG-quality feature replaced by a value that reveals the label (95 for AI, 70 for authentic); it shows the probe can detect a file-property shortcut on these data. A family whose control fails, or with < 5 probe groups or one class, is not evaluable = FAIL.",
+   "descriptive": "metadata probe (EXIF present, ICC present, progressive) AUC per family; EXIF rates; composition by label x source x generator/real source x role. Not gated: V3 detectors read pixels only (rules file).",
+   "on_fail": "STOP: re-balance or re-match before extraction",
+   "limitation": "G2 tests file properties only. Passing it does NOT establish the absence of content, semantic or frequency/pixel-level shortcuts. These are examined separately and reported descriptively (Day 3: forensic16 and frequency probes per source family; per-source G3 results).",
+   "positive_control_reason": "Synthetic test 2026-12-14: with 41 rows the probe (HistGradientBoosting, min 20 rows per leaf) cannot split and returned AUC 0.48 on a perfect planted shortcut, i.e. it would have passed. The control makes such an insensitive probe fail instead of pass.",
+   "positive_control_scope": "Separate diagnostic of the G2 probe only: computed on a copy of the G2 file-property feature matrix inside the gate. The planted label-revealing value is never written to any data row and never enters model training, calibration, threshold selection or evaluation."
+  },
+  {
+   "id": "G3",
+   "day": 3,
+   "what": "global photo detection",
+   "stops_pipeline": false,
+   "data": "train-role photo rows, clean; outer and inner folds as in 'common'",
+   "calculation": {
+    "a_fpr_per_source": "for each photo negative source: (outer-test negatives of that source with score >= t) / (its outer-test negatives), pooled over folds",
+    "b_logo": "for each modern family f: training rows exclude every positive of f (inner and outer); outer test = positives of f + all negatives of the test fold; nested t without f; TPR_f pooled over folds. Mean over modern families and the minimum",
+    "c_oi_pairs_tpr": "V3 F positives (all generators) flagged at t / V3 F positives, pooled over folds",
+    "d_improvement": "GATED: c for the candidate minus c for the V2 global photo head (clip_l14 multicrop, LR C = 0.01, frozen, not refitted) on the same outer test rows, the V2 head's threshold chosen by the SAME nested procedure from its own scores. The frozen V2 model and its original threshold are never modified.",
+    "e_v2_original_operating_point": "REPORTED, not gated: the frozen V2 bundle's own photo decisions (unchanged model and ORIGINAL frozen thresholds) on the same outer test rows: TPR on V3 Open Images fakes and FPR per negative source"
+   },
+   "criterion": "(a) every source <= 0.07; (b) mean >= 0.60 and minimum >= 0.30; (c) >= 0.70; (d) >= +0.20 (absolute)",
+   "on_fail": "no candidate is frozen from the global branch alone; data/generator revision on Day 3-4; reported"
+  },
+  {
+   "id": "G4",
+   "day": 3,
+   "what": "robustness (global)",
+   "stops_pipeline": false,
+   "data": "train-role photo rows under every non-clean K_TRAIN_V3 condition (processing/conditions_v3.py)",
+   "calculation": "per condition c: drop_c = TPR(clean) - TPR(c) on full-AI positives, both at the fold's CLEAN nested threshold; condition families: jpeg, webp, avif, resize, crop, blur, noise, combined; per negative source x family: FPR pooled over the family's conditions",
+   "criterion": "median over conditions of drop_c <= 0.15 AND every source x family FPR <= 0.10",
+   "on_fail": "condition-aware threshold or augmentation revised on Day 5; reported",
+   "threshold_note": "Degraded images are judged with the threshold selected from CLEAN inner-validation scores of the same fold; no threshold is selected on degraded images. G4 therefore measures how a clean-calibrated operating point holds up under degradation; condition-aware thresholds, if any, belong to Day 5 (G6)."
+  },
+  {
+   "id": "G5",
+   "day": 4,
+   "what": "partial photo detection",
+   "stops_pipeline": false,
+   "data": "train-role rows: positives V3 P and V1 P with region >= 0.05; negatives A and A_reenc of the same partial sources + V1 A",
+   "calculation": "image level: out-of-fold ROC-AUC of the image score over the outer folds. Pixel level: per positive image, the 512 heatmap binarised at ONE pixel threshold chosen on the inner folds (maximising mean F1); F1 against the 512 mask; mean over positive images. The V2 local method is computed on the same folds (comparator).",
+   "criterion": "image-level AUC >= 0.75 AND mean pixel F1 >= 0.45 (region >= 0.05); smaller regions reported only",
+   "on_fail": "the V2 local method is kept; partial detection is reported as not improved"
+  },
+  {
+   "id": "G6",
+   "day": 5,
+   "what": "operating point",
+   "stops_pipeline": false,
+   "data": "thresholds and isotonic calibration fitted on CALIBRATION-role groups only (models trained on train role); everything measured on DEV_EVAL-role groups",
+   "calculation": "Thresholds and isotonic calibration are fitted on CALIBRATION-role groups only (models fitted on train role); every number below is measured on DEV_EVAL-role groups only (the two splits never share a group). Per mandatory negative source: FPR = k / n on dev_eval clean rows; 95 % interval = exact two-sided Clopper-Pearson, upper = Beta quantile 0.975 with parameters (k + 1, n - k) (1 when k = n). Per negative source x condition family (K_TRAIN_V3): FPR pooled over the family's conditions. ECE: calibrated probability p of 'AI involved' for every dev_eval clean photo row (all sources, positives and negatives); 10 equal-width bins on [0, 1], bin b holds b/10 < p <= (b+1)/10 and p = 0 goes to bin 0; ECE = sum over non-empty bins of (n_b / N) * |mean p - observed AI rate|.",
+   "criterion": "every mandatory source: k <= allowed(n), where allowed(n) = the largest k with k / n <= 0.05 AND CP upper <= 0.10 (v3data.g6_allowed_fp); every source x condition family FPR <= 0.10; ECE <= 0.05. If n < 36 no k satisfies the rule: not evaluable = NOT MET.",
+   "note": "allowed(n) is computed from the ACTUAL dev_eval sizes at evaluation; Day 2 reports a projection (day2_summary.json, g6_dev_eval_negatives_projected). Examples: allowed(470) = 23, allowed(149) = 7, allowed(127) = 6, allowed(120) = 5, allowed(60) = 1.",
+   "on_fail": "the decision layer abstains more ('uncertain'); reported"
+  },
+  {
+   "id": "G7",
+   "day": 6,
+   "what": "runtime and parity",
+   "stops_pipeline": false,
+   "data": "50 dev_eval images, fixed by sha256(group) order",
+   "calculation": "laptop CPU end-to-end seconds per image, model loading and 3 warm-up images excluded, median; decision agreement laptop float32 vs Colab float16 on the same 50 images",
+   "criterion": "median <= 6 s AND agreement >= 49/50",
+   "on_fail": "cheaper backbone/view configuration; above 10 s the runtime target is reported as not met"
+  },
+  {
+   "id": "G8",
+   "day": 6,
+   "what": "freeze",
+   "stops_pipeline": true,
+   "calculation": "models/freeze_v3.json lists the sha256 of every model, threshold, calibration and code file of the deployed bundle; the bundle is re-run on the 50 G7 images",
+   "criterion": "all files hashed; 50/50 decisions identical to the stored development decisions and every score within 1e-4",
+   "on_fail": "no pilot evaluation until fixed"
+  }
+ ],
+ "stopping": {
+  "stop_pipeline": [
+   "G1",
+   "G2",
+   "G8"
+  ],
+  "decides_reuse": [
+   "G0"
+  ],
+  "do_not_stop_pilot_but_reported": [
+   "G3",
+   "G4",
+   "G5",
+   "G6",
+   "G7"
+  ]
+ },
+ "rule": "A candidate reaches the pilot only through G8. Gates G3-G7 failing do not stop the pilot: the frozen best candidate is still evaluated once and every failed gate is reported with it. The pilot result is never used to change a criterion, a model or a threshold.",
+ "day1_reference_values": {
+  "source": "results/day1 (V2 development data; no sealed data)",
+  "pooled_clean_photo_oracle_tpr_at_5pct_fpr": 0.758,
+  "pooled_clean_photo_test_fpr_at_insample_threshold": 0.159,
+  "logo_oracle_tpr_at_5pct_fpr": {
+   "flux (n 12)": 0.333,
+   "sdxl (n 269)": 0.361,
+   "sd2 (n 232)": 0.543
+  },
+  "transfer_CF_to_V1_A_vs_F": {
+   "auc": 0.633,
+   "fpr_at_transferred_threshold": 0.844
+  }
+ },
+ "changes_from_draft_3": [
+  "G1 has two parts: A (V3 development data vs V2 sealed, pilot, unseen families) and B (the pilot and its source photos vs EVERY data set used to train or evaluate V3 or its comparators: V1 data and external cases, V2 development data = the V2 comparator's training data, V2 sealed). Permitted reuse vs prohibited overlap stated.",
+  "G2 statistic is direction-independent: max(AUC, 1 - AUC) <= 0.60 (an inverted shortcut such as AUC 0.125 fails). Grouped CV kept. Limitation stated: file-property checks do not establish absence of content or frequency shortcuts.",
+  "G3 reports the frozen V2 bundle at its ORIGINAL operating point (unchanged model and threshold, report only) AND the V2 head under the same new threshold procedure (the gated comparison).",
+  "G4 states that degraded images are judged with thresholds selected from CLEAN inner-validation scores.",
+  "G6: exact Clopper-Pearson method and ECE binning; permitted false-positive counts computed from the actual dev_eval sizes by a fixed function; calibration and dev_eval kept separate.",
+  "Community Forensics: always an evaluation and threshold-selection source in every photo gate, whether or not it is used for model fitting. Mandatory sources per gate listed (mandatory_sources).",
+  "G2 positive control added (found by the synthetic test): a pass counts only if the probe detects a planted label-revealing file property on the same rows."
+ ],
+ "data_use": {
+  "permitted": "V2 DEVELOPMENT (traindev_v1) and V1 250-source images and features may be reused for V3 training, selection and development evaluation; V3 development data are used under the role rule.",
+  "prohibited": [
+   "any V2 sealed test image, source, OpenFake row or prompt in any V3 data (training, calibration, dev_eval, pilot)",
+   "any pilot image or pilot source photo in any training, development or evaluation set of V3 or of its comparators (V2 bundle: trained on V2 development data; V1 data)",
+   "any unseen-test generator family in V3 training, calibration or dev_eval data",
+   "use of pilot outcomes for any fitting, selection, threshold or criterion"
+  ]
+ },
+ "community_forensics_rule": "Community Forensics (CF) may be included, excluded or capped for MODEL FITTING (Day-3 comparison). In every case its rows keep their roles: CF train-role groups are scored in the outer test folds and their inner out-of-fold scores enter the nested threshold (maximum over the three negative sources); CF calibration-role groups enter the Day-5 threshold selection; CF dev_eval groups are measured in G6. Excluding CF from fitting therefore never removes it from evaluation or threshold selection.",
+ "mandatory_sources": {
+  "G1": "all V3 development rows; the pilot and its source photos; V1/external list, V2 development registry, V2 sealed list",
+  "G2": "the five V3 families (oi_pairs, oi_partial, oi_partial_reenc, openfake_pairs, photo_pooled); reused V2 data are covered by the V2 A2 audit record",
+  "G3": "negatives: Open Images, OpenFake real, Community Forensics (each mandatory, each >= 30 outer-test images); positives: every modern family with >= 10 train-role images; V3 Open Images fakes for (c)/(d)",
+  "G4": "the same three negative sources; full-AI positives",
+  "G5": "V3 P and V1 P (region >= 0.05) vs A, A_reenc of the same sources and V1 A",
+  "G6": "dev_eval negatives of Open Images, OpenFake real and Community Forensics (each mandatory); all dev_eval clean photo rows for ECE",
+  "G7/G8": "the 50 fixed dev_eval photo images"
+ }
+}

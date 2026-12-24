@@ -1,0 +1,66 @@
+{
+ "version": "V3 Day-4 local AI-edit detector specification 1.1 (2026-12-22; replaces the unapproved 1.0, sha 2605921b)",
+ "status": "PROPOSED 2026-12-22, written before any Day-4 feature, model or result exists. Image transfer, census and the real-data benchmark may run now (no feature is stored, no model is fitted); feature storage and every fit refuse to start until the owner approves THIS file's sha256 (config/approvals_v3.json item day4_spec; enforced by laptop/day4_local/d4local.require_approval).",
+ "implements": "PROTOCOL_V3_DEV.md §7 'Local/partial branch' and criteria G5 (config/v3_dev_criteria.json draft 4, APPROVED c5ec4e42, not modified)",
+ "changes_from_1.0": [
+  "labels: native mask restricted to the analysed centre square (V3 edits exist only there; mask pixels outside it are unedited source pixels) - quantified by the census",
+  "heatmap mapping made exact: each 512 pixel takes the probability of the native cell containing its centre",
+  "comparator wording: the frozen V2 FEATURE method with its classifier REFITTED on the same folds; the deployed V2 local model is reported separately and descriptively",
+  "compute rule: the 16 h threshold counts extraction AND G5 fitting; CPU and Colab GPU options are presented to the owner, never chosen automatically",
+  "threads: value-identical thread settings may be used for speed (measured bitwise identical)"
+ ],
+ "data": {
+  "images": "V3 partial set: P (600; native original + native mask + 512 mask), the authentic source A of each P (600, tag 'partial') and A_reenc (600); V1 P (ai_spliced, with mask) and V1 A from MyDrive/AAWF_indicator_v1/devgen images/train and images/dev only. V1 held-out-split rows are excluded before any path is formed (E1), and every path passes v3guard. No other image is read on Day 4.",
+  "roles": "Day 4 extracts the four candidates and the comparator for TRAIN-role groups only (v3data.role_of) and fits and evaluates only there. The chosen candidate alone is extracted for calibration and dev_eval rows on Day 5.",
+  "train_role_counts_from_index": {"V3_P": 356, "V3_P_region_ge_0.05": 281, "V3_A_partial": 356, "V3_A_reenc": 356, "V1_P_and_V1_A": "train-role subset of 416 V1 P + 216 V1 A (non-held-out); exact count in the census"},
+  "region": "share of AI pixels in the 512 centre square (criteria G5): V3 ai_area_512; V1 from the V1 512 mask (>= 128)",
+  "difficult_examples": "nothing is removed: P images with region < 0.05 stay in training (cells labelled by the mask) and are reported descriptively (0.01-0.05), A_reenc stays a negative, every train-role image enters the evaluation set defined by G5",
+  "condition": "clean only (G5 is defined on clean images)"
+ },
+ "analysis_region": {
+  "rule": "the native-resolution CENTRE SQUARE (side = min(w, h) after EXIF orientation, the V2 normalise geometry), never resized",
+  "why_no_ai_pixel_is_lost": "v3data.inpaint_native inpaints only the centre square and composites it back; outside it the stored pixels are the source's. The global head analyses the same square. Criteria G5 defines region and pixel F1 on the 512 centre square.",
+  "labels": "cell labels use the native mask INSIDE the square only. Native-mask pixels outside the square are unedited source pixels; using them would create false positive labels. Their amount is measured and reported (census: native-mask pixels outside the square, images affected); AI-edited pixels outside the square = 0 by construction.",
+  "limitation_reported": "in deployment, an edit outside the centre square of an arbitrary image is not analysed by the local branch (same geometry as the global head)"
+ },
+ "features": {
+  "tiling": "non-overlapping native tiles of T px covering the centre square; the last tile of a row/column is aligned to the edge; tokens are mapped to cells by their centre (overlapping tokens averaged); no resizing; tiles go through the model in row-major order, 8 per batch for T = 224 and 2 for T = 448 (batching measured bitwise identical to one tile at a time)",
+  "backbone_tokens": "DINOv2 last-layer patch tokens (14 px native), revision-pinned as features/extract.BACKBONES (dino_s ed25f3a3, dino_b f9e44c81), float32 on CPU, normalisation as features/extract (MEAN/STD 'dino')",
+  "cell": "28 x 28 native px (last cell of a row/column extends to the edge); cell vector = mean of the tokens whose centres fall in it, L2-normalised",
+  "noise_residual": "per cell, on luminance (0.299, 0.587, 0.114): 3 fixed high-pass residuals (3x3 Laplacian, horizontal and vertical second difference, reflect padding); std and mean |r| of each -> 6 values",
+  "stored": "float16 per image and feature set (cells x (d + 6)), the per-cell AI fraction, the image sha256; one atomic file per image (resumable)"
+ },
+ "candidates": {
+  "grid": ["dino_s, T = 224", "dino_s, T = 448", "dino_b, T = 224", "dino_b, T = 448"],
+  "source": "PROTOCOL §7: DINOv2 small/base on native 224/448 crops without resizing, plus noise-residual statistics. No other arm."
+ },
+ "model": {
+  "cell_labels": "AI fraction of the cell (mask >= 128 inside the square): >= 0.5 -> 1, == 0 -> 0, otherwise ignored (V2 local rule). Every cell of A, A_reenc and V1 A = 0.",
+  "classifier": "StandardScaler + L2 logistic regression (sklearn lbfgs, max_iter 2000) on labelled cells. C in {1e-3, 1e-2, 1e-1, 1}, chosen inside each outer training set by inner-fold image ROC-AUC on G5 images (ties -> smaller C). Negative cells subsampled to at most 3 x positive cells per fit (seed 0).",
+  "image_score": "mean of the top-k cell probabilities, k = max(3, ceil(0.01 x number of cells))",
+  "heatmap": "512 x 512: each pixel takes the probability of the native cell that contains its centre"
+ },
+ "evaluation_G5": {
+  "folds": "outer folds = criteria common.outer_folds (global_head.v3_train.outer_fold), inner folds = common.inner_folds; P, A and A_reenc of one source share a group",
+  "image_level": "out-of-fold ROC-AUC of the image score pooled over the 5 outer folds (mean of folds also reported); positives V3 P + V1 P with region >= 0.05; negatives V3 A + A_reenc + V1 A",
+  "pixel_level": "per outer fold ONE pixel threshold from {0.05, 0.10, ..., 0.95}, chosen on the inner out-of-fold heatmaps of the outer training set (maximising mean F1 over its positives with region >= 0.05; ties -> lower), applied to the outer test fold; F1 per positive image against the 512 mask (>= 128); mean over positive images with region >= 0.05",
+  "criterion": "image-level AUC >= 0.75 AND mean pixel F1 >= 0.45 (unchanged, criteria G5)",
+  "comparator": "the V2 local FEATURE method, frozen: DINOv2-B at 896 px on the 512 normalised image (local_det.hires_grid.grid_features), 225 boxes of 64 px stride 32, V2 box labels and top-3 score (local_det.train), C grid (0.01, 0.1, 1) - with its CLASSIFIER REFITTED on the same outer/inner folds and rows and the same pixel-threshold rule. This is G5's comparator. It is NOT the deployed V2 local model.",
+  "v2_deployed_descriptive": "the deployed V2 local AI-edit model (bundle sha-verified; frozen weights, top-3, its own pixel threshold 0.2) applied unchanged to the same images: image AUC and pixel F1, reported descriptively only (like Day-3 G3 (e)); V1 rows may be in V2's training data",
+  "descriptive": "region 0.01-0.05 F1; per editor (sd2-inpaint, sdxl-inpaint) AUC and F1; per mask stratum F1; V3-only and V1-only; A vs A_reenc vs V1 A flag rates at the pooled 5 % FPR point; heatmap panels for a fixed hash-ordered sample (24 positives, 6 negatives)",
+  "on_fail": "criteria: the V2 local method is kept; partial detection reported as not improved"
+ },
+ "selection": {
+  "measure": "mean of [pooled image-level AUC, mean pixel F1 (region >= 0.05)] (PROTOCOL §7 partial measure, V2 rule)",
+  "ties": "within 0.01 -> the cheaper candidate by measured laptop-CPU seconds per image at the census median square side",
+  "runtime_rule": "a candidate whose measured laptop-CPU time exceeds 10 s per image at the median square side (local branch alone) is rejected (V2 PROTOCOL §10 rule); measured on real images before any fit",
+  "disclosure": "as on Day 3, the candidate is selected on the same outer folds on which G5 is reported; stated with the result"
+ },
+ "deployed_local_model": "the chosen candidate refitted on ALL train-role rows (C and pixel threshold by the same inner-fold rules on the whole train role); stored with backbone, revision, T, k rule, C, pixel threshold and the sha256 of the model and code; it scores calibration and dev_eval on Day 5",
+ "compute": {
+  "default": "local Windows CPU, one process, resumable, RAM watchdog (pauses below 1 GB available, stops safely below 0.6 GB)",
+  "decision_rule": "if the real-data benchmark's estimate for Day-4 extraction + G5 fitting exceeds 16 h, Claude presents a CPU option and a Colab GPU option (time, compute units, what runs where) and the owner decides; the GPU is never used automatically",
+  "runtime_optimisations_allowed": "only settings measured bitwise value-identical to the reference computation (thread count; tile batching as fixed above); anything that changes feature values (attention kernel swap, lower precision, compiled graphs) is not used for development features"
+ },
+ "unchanged": "criteria, A1, E1, the Day-3 spec and results, the chosen global head, V1, V2, the thesis checkpoint and the sealed pilot (not opened)"
+}

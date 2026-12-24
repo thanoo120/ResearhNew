@@ -1,0 +1,57 @@
+{
+ "at": "2026-12-18T00:35:17",
+ "results": {
+  "t_families_v3": {
+   "ok": true,
+   "s": 0.0
+  },
+  "t_threshold_and_decisions": {
+   "ok": true,
+   "s": 0.0
+  },
+  "t_extract_v3_native_resume_merge": {
+   "ok": true,
+   "s": 52.6
+  },
+  "t_extract_integrity_and_guard": {
+   "ok": true,
+   "s": 0.6
+  },
+  "t_extract_v2_ext_stored_mode": {
+   "ok": true,
+   "s": 5.8
+  },
+  "t_trainer_rules": {
+   "ok": true,
+   "s": 5.6
+  },
+  "t_preflight_real_schema_missing_rows_recovery": {
+   "ok": true,
+   "s": 52.2
+  },
+  "t_protected_source_guard_and_e1": {
+   "ok": true,
+   "s": 4.1
+  },
+  "t_duplicate_sha256_conflict_and_weight": {
+   "ok": true,
+   "s": 0.0
+  },
+  "t_masks_empty_universe_quarantine_integrity": {
+   "ok": true,
+   "s": 5.1
+  },
+  "t_v2_threshold_check": {
+   "ok": true,
+   "s": 0.0
+  },
+  "t_guard_on_trainer_and_v2_bundle": {
+   "ok": true,
+   "s": 0.0
+  },
+  "t_run_end_to_end_approval_resume": {
+   "ok": true,
+   "s": 225.1
+  }
+ }
+}

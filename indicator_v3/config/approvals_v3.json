@@ -1,0 +1,95 @@
+{
+ "note": "Owner decisions recorded by Claude from the owner's chat messages. The Day-2 builders (v3data.require) refuse to run unless the file's current sha256 equals the recorded one and the status is APPROVED. A change to an approved file needs a new owner decision and a new entry; earlier entries are kept in 'history'.",
+ "items": {
+  "pilot_design": {
+   "file": "config/v3_pilot_design.json",
+   "sha256": "0cd51f174927e2df3604c454a9d46792f16dd135d0b874749e8c622834df30cc",
+   "status": "APPROVED",
+   "decision": "2026-12-14 owner: 'Select pilot design Draft 2 with 360 images instead of Draft 1 with 300 images.' Confirmed again 2026-12-14 with the draft-4 approval: 'I also confirm the 360-image independent pilot design.'",
+   "confirmed_on": "2026-12-14",
+   "approved_on": "2026-12-14"
+  },
+  "dataset_rules": {
+   "file": "config/v3_dataset_rules.json",
+   "sha256": "b25cff7a13f40e5fff847d5f4bddee486b403870c5886d459a580c5d1c746447",
+   "status": "APPROVED",
+   "decision": "2026-12-14 owner approved the photo dataset strategy (1,500 AI + 1,500 matched authentic photos, five modern generators where accessible, eligible OpenFake images with matched authentic photos, Community Forensics inclusion/exclusion/cap comparison, separate source-grouped training, calibration and development sets; Open Images validation sources for development under all exclusions) and asked Claude to freeze the selection rules before large runs. Frozen by Claude from that approval; the deviations from Claude's earlier description are listed in the Day-2 report (OpenFake validation split instead of the V2 train-split images; Localized Narratives file sizes).",
+   "approved_on": "2026-12-14"
+  },
+  "dev_criteria": {
+   "file": "config/v3_dev_criteria.json",
+   "sha256": "c5ec4e42d252749580769603c8e901380733020a8c0e658a4e1cd912ad12e78e",
+   "status": "APPROVED",
+   "version": "draft 4",
+   "approved_on": "2026-12-14",
+   "decision": "2026-12-14 owner: 'I approve development criteria Draft 4, including the G2 positive control, as the frozen G0-G8 development rules.' Condition: 'The G2 positive control must remain a separate diagnostic check. Do not introduce the planted label-revealing feature into actual model training, calibration or evaluation.' (recorded in the criteria as G2.positive_control_scope). 'Do not change the approved criteria after examining development results.'"
+  },
+  "day3_spec": {
+   "file": "config/v3_day3_spec.json",
+   "sha256": "4b0bde8306de749aafffc9cd8e2fc5cab3d51268225586e4ac47293f459159ad",
+   "status": "APPROVED",
+   "approved_on": "2026-12-16",
+   "decision": "2026-12-16 owner, 'Decision 1 — Approved': 'I approve the Day 3 specification, including: the predefined candidate model grid; source-grouped nested cross-validation; training on clean images and three selected degradation conditions; Community Forensics included, excluded and capped at 25%; the proposed CF selection rule; the approved G3 and G4 evaluation procedures.'"
+  },
+  "criteria_amendment_A1": {
+   "file": "config/v3_criteria_amendment_A1.json",
+   "sha256": "ff5ed3c15da5e60120dcfacb369f7c0957516eeeedbd68da4f77cf66c706cc9b",
+   "status": "APPROVED",
+   "approved_on": "2026-12-16",
+   "decision": "2026-12-16 owner, 'Decision 2 — G3(b) amendment approved in principle': primary G3(b) over modern families with >= 30 distinct eligible evaluation images (augmented versions not counted), targets 0.60 / 0.30 kept, smaller families descriptive, original rule and verdict kept and reported; post-data, pre-model-fitting. The criteria file itself is unchanged (c5ec4e42)."
+  },
+  "eligibility_amendment_E1": {
+   "file": "config/v3_eligibility_amendment_E1.json",
+   "sha256": "915fd9e75a7b70df78f249aa41b85ee9690465a98ec5261cdbc656fa693ea6f2",
+   "status": "APPROVED",
+   "approved_on": "2026-12-18",
+   "timing": "post-data, pre-model-fitting eligibility amendment (no V3 model, candidate, selection, threshold or gate result exists; incident D3-001 left only an invalid, quarantined families.json)",
+   "decision": "2026-12-18 owner: 'I approve V3 Eligibility Amendment E1, excluding the 127 protected V1 held-out-split images and all 1,905 associated reused feature rows from subsequent V3 development.' 'Record this as a post-data, pre-model-fitting eligibility amendment with the actual approval date.'",
+   "conditions_before_fitting": [
+    "Drive audit verifies exactly 127 excluded image records and 1,905 associated feature rows",
+    "no other V1 held-out-split image, and no image sharing a sha256 or source group with an excluded image, remains",
+    "the duplicated sha256 causes no label conflict, no role/fold leakage and no double weighting",
+    "the eligible table holds 184,047 rows with all 18 K_TRAIN_V3 conditions per image",
+    "the five planned generator families remain represented (>= 30 distinct train-role images each, amendment A1)"
+   ],
+   "disclosure": "The Day-1 diagnosis (2026-12-13) used the 1,905 reused V2 feature rows of these images as V2 development data; that historical diagnosis is preserved unchanged and this earlier use is disclosed. The exclusion applies to V3 development from 2026-12-18 on.",
+   "unchanged": "v3guard.py; G0-G8 criteria; amendment A1; Day-3 spec; targets; all 5,998 V3 images; every extracted feature folder; V1/V2 frozen records"
+  },
+  "day4_spec": {
+   "file": "config/v3_day4_spec.json",
+   "sha256": "14395f433b522004643450c860f30cd971984cdf1b1323caf576a7dbd69f28a9",
+   "status": "APPROVED",
+   "approved_on": "2026-12-22",
+   "decision": "2026-12-22 owner: 'I approve Day 4 specification version 1.1, SHA-256 14395f433b522004643450c860f30cd971984cdf1b1323caf576a7dbd69f28a9.' 'Proceed using the current laptop CPU without GPU.'",
+   "evidence_before_approval": "import 5,630 files sha-verified, 2,432 images, 2.38 GB; median centre-square side 763 px; real-image benchmark (local_day4/logs/bench_real.json): no candidate > 10 s/image; extraction 6.8 h + G5 fitting 4.1 h = 10.9 h < 16 h -> CPU",
+   "compute": "laptop CPU (i7-1165G7), no GPU"
+  },
+  "day5_spec": {
+   "file": "config/v3_day5_spec.json",
+   "sha256": "8327eaa571abb649b9afcd4b95edbe7a18d1a598c832e208478cb22078d374e5",
+   "status": "APPROVED",
+   "approved_on": "2026-12-23",
+   "decision": "2026-12-23 owner: 'I approve Day 5 specification version 1.1, SHA-256 8327eaa571abb649b9afcd4b95edbe7a18d1a598c832e208478cb22078d374e5.' 'My preferred execution method is laptop CPU for both Stage A and Stage B.' Also: 'I accept the Day 4 verification and review, including all negative findings.'",
+   "compute": "laptop CPU for stage A and stage B; no GPU"
+  }
+ },
+ "history": [
+  {
+   "file": "config/v3_dev_criteria.json",
+   "sha256": "6f40a4f21af42855e0fff620f3f9dca9671e3152c10eb68171a0c023bee44fc1",
+   "status": "PENDING",
+   "decision": "2026-12-14 owner accepted draft 3 subject to seven clarifications; draft 4 implements them and adds the G2 positive control (found necessary by the synthetic test, under clarification 2). PENDING the owner's confirmation of draft 4. G1/G2 evaluation and every Day-3 candidate experiment wait for APPROVED.",
+   "version": "draft 4",
+   "superseded": "2026-12-14: draft 4 approved by the owner"
+  },
+  {
+   "date": "2026-12-22",
+   "event": "day4_spec 1.1 APPROVED by owner (sha 14395f43), laptop CPU"
+  },
+  {
+   "date": "2026-12-23",
+   "event": "day5_spec 1.1 APPROVED by owner (sha 8327eaa5), laptop CPU stages A and B; Day-4 review accepted"
+  }
+ ],
+ "frozen": "2026-12-14: all three items APPROVED; the three files are set read-only on the laptop; any change needs a new owner decision and a new entry. 2026-12-16: day3_spec and criteria_amendment_A1 APPROVED by the owner (files set read-only)."
+}

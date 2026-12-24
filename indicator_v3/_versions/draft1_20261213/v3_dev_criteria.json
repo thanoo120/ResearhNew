@@ -1,0 +1,23 @@
+{
+ "version": "V3-dev-criteria draft 1 (2026-12-13)",
+ "status": "DRAFT: fixed only by the owner's explicit approval, BEFORE any V3 candidate experiment (Day 3). Not changed afterwards; a failed criterion is reported and the plan is revised, never the criterion.",
+ "scope": "Development go/no-go gates on V3 DEVELOPMENT data (grouped, source-disjoint folds; never the pilot, never V2 sealed data). They decide whether a stage proceeds; they are not evaluation claims.",
+ "definitions": {
+  "tpr_at_5pct_fpr": "threshold = 95th percentile of the TRAINING-fold negatives' scores (no test information); TPR and FPR then measured on the held-out fold",
+  "logo_family": "leave-one-generator-family-out x grouped 5-fold (V2 global_head/select.py rule, V3 salt)",
+  "photo_full": "fully AI photographs (V3 new generations + V2 CF/OpenFake photo fakes)",
+  "photo_partial": "AI-inpainted photographs, region >= 5 % of the image (smaller regions reported, not gated)"
+ },
+ "gates": [
+  {"id": "G0", "day": 1, "what": "reuse", "criterion": "V2 development features for traindev_v1 and v1_250src present, row counts consistent, finite; global_oof.npy equals the V2 model-freeze hash", "on_fail": "re-extract the needed V2 development features (adds ~5 GPU-h) or proceed with V3 data only"},
+  {"id": "G1", "day": 2, "what": "data integrity", "criterion": "0 overlap of V3 development data with: V2 sealed hashes / source ids / OpenFake prompt hashes and row ids; the V3 pilot (sha256, source id, prompt hash, pHash <= 8); and every generator family of the pilot's unseen cells. Grouped folds: no source group on both sides.", "on_fail": "STOP: fix the data; no feature extraction"},
+  {"id": "G2", "day": 2, "what": "shortcut", "criterion": "processing-history shortcut probe (V2 A2 rule: resize factor + lossy-codec trace) grouped 5-fold AUC <= 0.60 per domain and per source family; real-source identity probe reported", "on_fail": "STOP: re-balance strata before extraction"},
+  {"id": "G3", "day": 3, "what": "global photo detection", "criterion": "on clean photo_full rows: mean LOGO-family TPR at 5 % FPR >= 0.60 AND worst family (>= 10 images) >= 0.30 AND V3-new-generation photos (Open Images captions) grouped-CV TPR at 5 % FPR >= 0.70", "on_fail": "no candidate is frozen from the global branch alone; revise data/generators (Day 3-4) and report"},
+  {"id": "G4", "day": 3, "what": "robustness (global)", "criterion": "over K_TRAIN_V3 conditions incl. WebP/AVIF: median TPR drop vs clean <= 0.15 at the clean threshold, and negative FPR <= 0.10 in every condition family", "on_fail": "condition-aware threshold or augmentation revised on Day 5; reported"},
+  {"id": "G5", "day": 4, "what": "partial photo detection", "criterion": "photo_partial image-level grouped-CV AUC >= 0.75 (V2 dev local branch: 0.70) AND pixel F1 >= 0.45 at region >= 5 %", "on_fail": "the V2 local method is kept; partial detection is reported as not improved"},
+  {"id": "G6", "day": 5, "what": "operating point", "criterion": "on a calibration split disjoint from training: FPR per negative class <= 0.05 with Clopper-Pearson upper <= 0.10; per condition family FPR <= 0.10; expected calibration error <= 0.05", "on_fail": "the decision layer abstains more ('uncertain'); reported"},
+  {"id": "G7", "day": 6, "what": "runtime and parity", "criterion": "laptop CPU median <= 6 s per image (V2: 12.36 s; V2 requirement 10 s) AND laptop float32 vs Colab float16 decision agreement >= 0.98 on 32 development images", "on_fail": "cheaper backbone/view configuration; if still > 10 s the runtime target is reported as not met"},
+  {"id": "G8", "day": 6, "what": "freeze", "criterion": "every model, threshold and code file hashed in models/freeze_v3.json; deployed bundle reproduces the development decisions exactly", "on_fail": "no pilot evaluation until fixed"}
+ ],
+ "rule": "A candidate reaches the pilot only through G8. Gates G3-G7 failing do not stop the pilot: the frozen best candidate is still evaluated once and every failed gate is reported with it."
+}

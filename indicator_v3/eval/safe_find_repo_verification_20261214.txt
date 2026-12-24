@@ -1,0 +1,24 @@
+2026-12-14 safe_find over the repository (after AUD-V3-003 rule): directories opened 1656; protected or keyword directories opened 0; pruned before traversal 22:
+.git
+.venv
+envs
+data\tgif
+data\tgif_derived
+data\colab_runs\phase2_run1_20261120\phase2_work\reviews\testing
+data\colab_runs\phase2_run2_clean\work\reviews\testing
+data\external\tgif_sample
+experiments\aawf_f2\laptop\sim_v2\colab_sim\f2_inputs\run2_state\reviews\testing
+experiments\aawf_f2\laptop\sim_v2\colab_sim\f2_raw\tgif
+experiments\aawf_f2\laptop\sim_v2\colab_sim\f2_raw\f2\flux1_schnell\testing_candidate_unseen_generator
+experiments\r3d10b\laptop\sim\colab_sim\r10b_raw\f2\flux1_schnell\testing_candidate_unseen_generator
+experiments\r3d10b\laptop\sim_v2\colab_sim\r10b_raw\f2\flux1_schnell\testing_candidate_unseen_generator
+experiments\r3d8\laptop\raw
+experiments\r3d9\laptop\raw
+indicator_v1\.venv
+indicator_v1\data_dev\colab250\devgen\images\heldout
+indicator_v1\data_dev\devgen\images\heldout
+indicator_v1\data_dev\dryrun\devgen\images\heldout
+indicator_v1\eval\v1_heldout
+v2_final_results\eval_v2
+v2_final_results\sealed_v2
+matches for 'blockchain' in *.py: 18

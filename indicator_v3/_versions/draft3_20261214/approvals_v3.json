@@ -1,0 +1,24 @@
+{
+ "note": "Owner decisions recorded by Claude from the owner's chat messages. The Day-2 builders (v3data.require) refuse to run unless the file's current sha256 equals the recorded one and the status is APPROVED. A change to an approved file needs a new owner decision and a new entry; earlier entries are kept in 'history'.",
+ "items": {
+  "pilot_design": {
+   "file": "config/v3_pilot_design.json",
+   "sha256": "0cd51f174927e2df3604c454a9d46792f16dd135d0b874749e8c622834df30cc",
+   "status": "APPROVED",
+   "decision": "2026-12-14 owner: 'Select pilot design Draft 2 with 360 images instead of Draft 1 with 300 images.'"
+  },
+  "dataset_rules": {
+   "file": "config/v3_dataset_rules.json",
+   "sha256": "b25cff7a13f40e5fff847d5f4bddee486b403870c5886d459a580c5d1c746447",
+   "status": "APPROVED",
+   "decision": "2026-12-14 owner approved the photo dataset strategy (1,500 AI + 1,500 matched authentic photos, five modern generators where accessible, eligible OpenFake images with matched authentic photos, Community Forensics inclusion/exclusion/cap comparison, separate source-grouped training, calibration and development sets; Open Images validation sources for development under all exclusions) and asked Claude to freeze the selection rules before large runs. Frozen by Claude from that approval; the deviations from Claude's earlier description are listed in the Day-2 report (OpenFake validation split instead of the V2 train-split images; Localized Narratives file sizes)."
+  },
+  "dev_criteria": {
+   "file": "config/v3_dev_criteria.json",
+   "sha256": "4c01b5b7897a711c50c188d064df2b423b4c95827b84805b43ad5455b1cb2cc7",
+   "status": "PENDING",
+   "decision": "2026-12-14 owner accepted the direction of draft 2 and asked to see the exact G0-G8 rules before freezing; draft 3 written with them. G1/G2 evaluation and every Day-3 candidate experiment wait for APPROVED."
+  }
+ },
+ "history": []
+}

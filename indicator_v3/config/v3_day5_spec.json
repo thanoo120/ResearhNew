@@ -1,0 +1,51 @@
+{
+ "version": "V3 Day-5 specification 1.1 (2026-12-23; replaces the unapproved 1.0, sha 93213ed7, with the size-based runtime estimate and CPU staging): global refit, local scoring, fixed-weight fusion, operating point, isotonic calibration, G6",
+ "status": "PROPOSED 2026-12-23, after Day 4 (DAY4_REVIEW.md) and before any calibration-role or dev_eval-role score exists. Every fit and every dev_eval measurement refuses to start until the owner approves THIS file's sha256 (config/approvals_v3.json item day5_spec).",
+ "implements": "PROTOCOL_V3_DEV.md §7 'Operating point and calibration (Day 5)' and 'Fusion (Day 5): fixed-weight only' (§13 reduced scope); criteria G6 (draft 4, APPROVED c5ec4e42, unchanged)",
+ "inputs": {
+  "global_head": "the Day-3 chosen candidate combined:clip_l14_multi+dino_b_single|mlp|cf-cap25|photo, REFITTED on all train-role rows with the Day-3 trainer (global_head/v3_train.py sha 676e324c, unchanged) and its recorded hyper-parameters and seed, on the laptop CPU, from the EXISTING Day-3 features (local_day3/features; nothing re-extracted). The refit model file is hashed. As on Day 3, MLP refits are not bit-reproducible across machines (one-image G3 (c) discrepancy): the deployed head is this laptop refit.",
+  "local_model": "the Day-4 deployed local model, unchanged: local_day4/models/local_model.pkl sha256 76b4dd6af75820c3bb232e5936f646c049063ebe2dada71d12bbc6e641a806c7 (b224, C 0.001, pixel threshold 0.30, top-k image score)",
+  "scores": "per row: g = global head logit; l = local image score (top-k mean cell probability); both models fitted on the train role only, so every calibration and dev_eval score is out-of-sample"
+ },
+ "rows": {
+  "domain": "photo (the V2 graphics branch is kept unchanged as comparator and fallback, PROTOCOL §7)",
+  "calibration": "all clean photo rows of calibration-role groups: V3 (A, A_reenc, F, P, of_real, of_fake), V2 development (OpenFake real/fake, Community Forensics real/fake), V1 (A, N, F, P). 1,706 images (Day-3 index count after E1).",
+  "dev_eval": "all clean photo rows of dev_eval-role groups (1,755 images) + every degraded K_TRAIN_V3 row (17 conditions) of the dev_eval NEGATIVES of the three mandatory sources (16,725 rows), as G6 requires. Degraded positives and degraded calibration rows are not scored (G6 does not use them; thresholds come from clean negatives, PROTOCOL §7).",
+  "exclusions": "E1 (V1 held-out split never enters); sealed / pilot data never read (v3guard). V1 P ai_regenerated rows are AI-involved rows like any other for thresholds, G6 and ECE; they are not used to fit the partial-vs-full rule (no valid region mask) and are reported separately.",
+  "keys": "one unique key per image (D4-001 rule: V1 P keys carry the file variant); every feature file sha-verified; hard completeness gate before any fit or measurement"
+ },
+ "condition_parity_precheck": {
+  "why": "degraded images for the local branch are produced on the laptop with processing/conditions_v3.py (seeded, deterministic) from the verified stored originals; the JPEG / WebP / AVIF codecs depend on library versions and the Day-3 degraded pixels were never stored",
+  "test": "for 3 dev_eval negative images per condition (51 rows) and 51 clean rows, recompute the dino_b single embedding on the laptop and compare with the stored Day-3 feature",
+  "pass": "for every condition, the 95th-percentile |difference| of degraded rows <= 2 x that of clean rows (clean rows measure the Colab-vs-laptop numerical floor)",
+  "on_fail": "the failing conditions are produced on Colab (CPU runtime) with the Day-3 package and transferred; no global feature is re-extracted"
+ },
+ "fusion": {
+  "candidates": ["global only (SingleDetector on g)", "fixed-weight: z = [g, l] standardised on calibration negatives, L2 logistic regression C = 1.0 (V2 fusion/aawf.FixedWeight, unchanged)"],
+  "not_included": "adaptive (AAWF) fusion, forensic16 and context statistics in the decision (forensic16 / context are reported descriptively on calibration only); K_UNK_V3 rows. Adding any of them needs owner approval.",
+  "fitting": "grouped 5-fold on the calibration role (folds = criteria outer_fold rule on the group) gives out-of-fold fused scores; the deployed weights are then refitted on all calibration rows",
+  "selection": "on the calibration out-of-fold scores: TPR over all AI-involved clean rows at t_detect (below). Fixed-weight is deployed unless global-only is higher by more than 0.01 (ties -> fixed-weight, which also carries the localisation evidence). Partial-row TPR and full-row TPR are reported for both."
+ },
+ "operating_point": {
+  "t_detect": "maximum over the three mandatory negative sources (open_images, openfake_real, community_forensics) of the 97.5th percentile of their clean calibration out-of-fold fused scores (V2 per-class rule; the 97.5th rather than 95th percentile because G6 also needs the Clopper-Pearson upper bound <= 0.10)",
+  "t_not": "5th percentile of the AI-involved calibration out-of-fold fused scores; a row with t_not <= score < t_detect is 'uncertain' (band kept, PROTOCOL §7); if t_not >= t_detect the band is empty",
+  "decision": "score >= t_detect -> 'AI involved'; score < t_not -> 'no AI detected'; otherwise 'uncertain'. For G6 a false positive is a negative row decided 'AI involved'; uncertain rates are reported alongside."
+ },
+ "calibration": "isotonic regression (increasing, clipped) from the calibration out-of-fold fused score to P(AI involved), on all clean calibration photo rows; applied unchanged to dev_eval",
+ "partial_vs_full": {
+  "rule": "among rows decided 'AI involved': 'partial AI edit' if l >= t_partial, else 'fully AI-generated' if l < t_full, else 'AI involved, type not determined' (abstain). t_partial and t_full are chosen on calibration rows decided 'AI involved' (P = partial target, F / of_fake / cf_fake / V1 F = full target) with the V2 S8 rule: highest target coverage with non-target Clopper-Pearson upper <= 0.10 and target lower bound > that upper; no such threshold -> that side abstains",
+  "heatmap": "shown only for rows decided 'AI involved' with type 'partial AI edit' or 'type not determined' (Day 4: authentic images have a median 14.8 % of cells above the pixel threshold, so the heatmap is never shown alone)",
+  "status": "descriptive (no gate): category accuracy and abstention per class on dev_eval"
+ },
+ "measurement_G6": "exactly criteria G6 on dev_eval: per mandatory negative source FPR = k / n on clean rows with exact Clopper-Pearson upper (v3data.g6_allowed_fp); per source x condition family FPR <= 0.10; ECE (10 equal-width bins) <= 0.05 over all dev_eval clean photo rows. Also reported (descriptive): TPR per positive source and generator family, partial vs full TPR, uncertain rates, global-only vs fused, the frozen V2 bundle at its own operating point on the same rows.",
+ "compute": {
+  "global": "laptop CPU, existing features: refit + scoring < 1 h",
+  "local_rows": "about 3,460 clean images + 16,725 degraded rows with the b224 local model",
+  "estimate_laptop_cpu": "18.1-23.0 h, from each row's square side (census sizes where known; V3 pair/F/OpenFake rows of unknown size bounded at 768-1024 px; V2/V1 native sizes from the index), the condition's resize/crop factor and the Day-4 measured b224 rate (1.81e-4 s per cost unit): calibration clean 1,706 rows 1.6-2.0 h; dev_eval clean 1,755 rows 1.7-2.2 h; dev_eval degraded negatives 16,725 rows 14.8-18.8 h. Above the 16 h decision threshold.",
+  "cpu_staging": "stage A (CPU, about 3.3-4.2 h): all clean calibration + dev_eval rows -> fusion, thresholds, isotonic calibration, partial-vs-full rule, clean per-source FPR and ECE. Stage B (about 15-19 h CPU, or the GPU option): degraded dev_eval negatives -> per source x condition family FPR. Stage A results are written but G6 is reported only when stage B is complete; nothing fitted in stage A is changed by stage B.",
+  "decision_rule": "as on Day 4: above 16 h the owner chooses CPU (two resumable overnight runs) or a Colab GPU session for the local scoring only; the GPU is never used automatically. A GPU run uses the same code, float32, and its scores are checked against laptop scores on 50 rows (max |difference| <= 1e-3) before use.",
+  "data_transfer": "one Colab CPU-runtime notebook (same pattern as V3_Day4_Census: verified package, v3guard, sha256 of every file against the Day-3 indexes) zips the calibration and dev_eval photo originals not already on the laptop"
+ },
+ "on_fail": "criteria G6: the decision layer abstains more ('uncertain'); reported. G6 does not stop the pilot.",
+ "unchanged": "criteria, A1, E1, Day-3 and Day-4 specs, results and models, V1, V2, the thesis checkpoint, the sealed pilot (not opened)"
+}

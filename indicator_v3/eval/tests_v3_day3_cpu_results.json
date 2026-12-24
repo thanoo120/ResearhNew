@@ -1,0 +1,33 @@
+{
+ "at": "2026-12-21T12:22:25",
+ "results": {
+  "t_plan_order": {
+   "ok": true,
+   "s": 0.0
+  },
+  "t_scheduler_equals_trainer": {
+   "ok": true,
+   "s": 262.9
+  },
+  "t_resume_per_unit": {
+   "ok": true,
+   "s": 9.3
+  },
+  "t_cache_and_estimate": {
+   "ok": true,
+   "s": 2.4
+  },
+  "t_parity": {
+   "ok": true,
+   "s": 5.5
+  },
+  "t_threshold_audit_and_metrics": {
+   "ok": true,
+   "s": 0.8
+  },
+  "t_stats": {
+   "ok": true,
+   "s": 0.0
+  }
+ }
+}

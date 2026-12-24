@@ -1,0 +1,45 @@
+{
+ "version": "V3-dev-criteria draft 2 (2026-12-14); draft 1 (2026-12-13) kept in _versions/draft1_20261213/",
+ "status": "DRAFT: fixed only by the owner's explicit approval, BEFORE any V3 candidate experiment (Day 3). Not changed afterwards; a failed criterion is reported and the plan is revised, never the criterion.",
+ "n_gates": 9,
+ "gate_ids": ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8"],
+ "scope": "Development go/no-go gates on V3 DEVELOPMENT data (grouped, source-disjoint folds; never the pilot, never V2 sealed data). They decide whether a stage proceeds; they are not evaluation claims.",
+ "changes_from_draft_1": [
+  "Nine gates (G0-G8); draft 1 was correctly numbered but described as 'eight gates' in the chat report.",
+  "TPR at 5 % FPR now uses a NESTED threshold: Day 1 showed that the 95th percentile of the training-fold negatives' own (in-sample) scores gave a test FPR of 0.159 at a nominal 0.05 (clip_l14 multicrop, C = 0.01), so draft 1's definition was optimistic.",
+  "False positives are required PER NEGATIVE SOURCE (Open Images, LAION/Pexels, Community Forensics), not pooled: Day 1 showed pooled negatives are dominated by Community Forensics reals, which score far lower than other real photos.",
+  "G3 mean is over diffusion/transformer families; GAN families are reported separately (they are easy and inflated the V2 mean).",
+  "G3 adds an improvement requirement over the V2 global head on the same V3 folds.",
+  "G0 recorded as MET (Day 1)."
+ ],
+ "definitions": {
+  "nested_threshold": "inside each outer training fold, groups are split again (inner grouped 5-fold); the threshold is the 95th percentile of the inner out-of-fold scores of the negatives, refitted model applied to the outer test fold. No outer-test information is used.",
+  "tpr_at_5pct_fpr": "TPR on the outer test fold at the nested threshold; the outer test FPR is always reported next to it. The oracle TPR (threshold from the test negatives) is reported as a ranking measure only.",
+  "logo_family": "leave-one-generator-family-out x grouped 5-fold (V2 global_head/select.py family map, V3 salt)",
+  "modern_families": "diffusion and transformer generator families with >= 10 images (e.g. sdxl, sd2, flux, sd3, pixart, playground, sd-1.x fine-tunes); GAN families (biggan, progan, stylegan*, styleswin, stylesanxl, dit counted as diffusion) reported separately",
+  "photo_negative_sources": ["Open Images (V1 A/N and V3 new reals)", "LAION/Pexels (OpenFake train reals)", "Community Forensics (FFHQ, LandscapesHQ)"],
+  "photo_full": "fully AI photographs (V3 new generations + V2 CF/OpenFake/V1 F photo fakes)",
+  "photo_partial": "AI-inpainted photographs, region >= 5 % of the image (smaller regions reported, not gated)",
+  "v2_baseline_head": "clip_l14 multicrop [mean,max] + standardised L2 logistic regression C = 0.01 trained on the V2 development data only (the V2 deployed photo head), evaluated on the same V3 outer folds"
+ },
+ "day1_reference_values": {
+  "source": "results/day1 (V2 development data, selection out-of-fold scores and clean photo rows; no sealed data)",
+  "pooled_clean_photo_oracle_tpr_at_5pct_fpr": 0.758,
+  "pooled_clean_photo_test_fpr_at_insample_threshold": 0.159,
+  "logo_oracle_tpr_at_5pct_fpr": {"flux (n 12)": 0.333, "sdxl (n 269)": 0.361, "sd2 (n 232)": 0.543},
+  "transfer_CF_to_V1_A_vs_F": {"auc": 0.633, "fpr_at_transferred_threshold": 0.844}
+ },
+ "gates": [
+  {"id": "G0", "day": 1, "what": "reuse", "criterion": "V2 development features for traindev_v1 and v1_250src present, row counts consistent, finite; global_oof.npy equals the V2 model-freeze hash", "on_fail": "re-extract or proceed with V3 data only", "status": "MET 2026-12-13 (results/day1/inventory.json)"},
+  {"id": "G1", "day": 2, "what": "data integrity", "criterion": "0 overlap of V3 development data with: V2 sealed hashes / source ids / OpenFake prompt hashes and row ids; the V3 pilot (sha256, source id, prompt hash, pHash <= 8); and every generator family of the pilot's unseen cells. Grouped folds: no source group on both sides.", "on_fail": "STOP: fix the data; no feature extraction"},
+  {"id": "G2", "day": 2, "what": "shortcut", "criterion": "processing-history shortcut probe (V2 A2 rule: resize factor + lossy-codec trace) grouped 5-fold AUC <= 0.60 per domain and per source family; real-source identity probe and per-source composition reported", "on_fail": "STOP: re-balance strata before extraction"},
+  {"id": "G3", "day": 3, "what": "global photo detection", "criterion": "on clean photo rows, at the nested threshold: (a) outer-test FPR <= 0.07 for EACH photo negative source; (b) mean LOGO TPR over modern families >= 0.60 and worst modern family >= 0.30; (c) V3 Open Images pairs grouped-CV TPR >= 0.70; (d) TPR on V3 Open Images pairs exceeds the V2 baseline head by >= 0.20 on the same folds", "on_fail": "no candidate is frozen from the global branch alone; revise data/generators (Day 3-4) and report"},
+  {"id": "G4", "day": 3, "what": "robustness (global)", "criterion": "over K_TRAIN_V3 conditions incl. WebP/AVIF: median TPR drop vs clean <= 0.15 at the clean nested threshold, and FPR <= 0.10 for every negative source in every condition family", "on_fail": "condition-aware threshold or augmentation revised on Day 5; reported"},
+  {"id": "G5", "day": 4, "what": "partial photo detection", "criterion": "photo_partial image-level grouped-CV AUC >= 0.75 (V2 development local branch: about 0.70) AND pixel F1 >= 0.45 at region >= 5 %", "on_fail": "the V2 local method is kept; partial detection is reported as not improved"},
+  {"id": "G6", "day": 5, "what": "operating point", "criterion": "on a calibration split disjoint from training (grouped): FPR per negative source <= 0.05 with Clopper-Pearson upper <= 0.10; per condition family FPR <= 0.10; expected calibration error <= 0.05", "on_fail": "the decision layer abstains more ('uncertain'); reported"},
+  {"id": "G7", "day": 6, "what": "runtime and parity", "criterion": "laptop CPU median <= 6 s per image (V2: 12.36 s; V2 requirement 10 s) AND laptop float32 vs Colab float16 decision agreement >= 0.98 on 32 development images", "on_fail": "cheaper backbone/view configuration; if still > 10 s the runtime target is reported as not met"},
+  {"id": "G8", "day": 6, "what": "freeze", "criterion": "every model, threshold and code file hashed in models/freeze_v3.json; deployed bundle reproduces the development decisions exactly", "on_fail": "no pilot evaluation until fixed"}
+ ],
+ "stopping": {"stop_pipeline": ["G1", "G2", "G8"], "decides_reuse": ["G0"], "do_not_stop_pilot_but_reported": ["G3", "G4", "G5", "G6", "G7"]},
+ "rule": "A candidate reaches the pilot only through G8. Gates G3-G7 failing do not stop the pilot: the frozen best candidate is still evaluated once and every failed gate is reported with it."
+}

@@ -1,0 +1,48 @@
+{
+ "version": "V3 pilot design draft 2 (2026-12-14); draft 1 (2026-12-13, 300 images) kept in _versions/draft1_20261213/",
+ "status": "DRAFT: fixed by the owner's approval before the pilot is built (Day 2). The pilot is built and SEALED before any V3 candidate experiment (Day 3) and is opened once, after the V3 freeze (Day 7).",
+ "changes_from_draft_1": [
+  "Exact counts per group and per sub-group stated (draft 1 had 4 groups of 60 and 2 of 30; the chat report wrongly said '60 per group').",
+  "Recommended change: PA (authentic photos) 60 -> 120, total 300 -> 360. Reason: photo false positives were V2's only working photo property and the most consequential V3 risk; with 60 images even 0 false positives gives a 95 % upper bound of 0.060, and 3/60 gives 0.139 (cannot show FPR <= 0.10); with 120, 0/120 gives 0.030 and 3/120 gives 0.071. Cost: 60 more downloaded real photos, no GPU.",
+  "Full-AI prompts: half Open Images label prompts (V1 style), half Localized Narratives captions, in BOTH development data and pilot, so prompt style is not a shortcut."
+ ],
+ "nature": "PRELIMINARY independent pilot. Descriptive only, nominal 95 % Clopper-Pearson intervals, no multiplicity adjustment, NOT a confirmatory evaluation.",
+ "independence": [
+  "no image, source id, OpenFake prompt hash or row id of the V2 sealed test (hash-only list exported by the owner: config/v2_sealed_exclusions.json, present)",
+  "no image, source id or prompt of any V1, V2 or V3 training/development data (sha256, source id, prompt hash, pHash <= 8)",
+  "Open Images V7 TEST split sources only (V3 development uses the VALIDATION split; V1 used validation, V2 sealed used test); CGL TEST partition only",
+  "unseen cells: generator families absent from all V3 training/development/calibration data (eval/families.py list)",
+  "COCO-derived data excluded (unchanged V2 rule)"
+ ],
+ "cells": [
+  {"cell": "PA", "domain": "photo", "n": 120, "draft1_n": 60, "role": "negative", "subgroups": {"authentic Open Images test photos": 120}},
+  {"cell": "PF_seen", "domain": "photo", "n": 60, "role": "positive", "subgroups": {"SDXL base": 30, "FLUX.1-schnell": 30}, "source": "fully AI photos, V3 training families, new prompts from Open Images test labels/captions"},
+  {"cell": "PF_unseen", "domain": "photo", "n": 60, "role": "positive_unseen", "subgroups": {"z-image-turbo": 30, "gpt-image-1.5": 30}, "source": "OpenFake core test, strict photo prompts not used by V2 (prompt hash and row id excluded); final pair confirmed by the Day-2 metadata audit"},
+  {"cell": "PP", "domain": "photo", "n": 60, "role": "positive_partial", "subgroups": {"SDXL-inpaint (seen)": 30, "Kandinsky 2.2 inpaint (unseen family)": 30}, "masks": "region 5-35 % in two strata per editor: 15 at 5-15 %, 15 at 15-35 %", "source": "Open Images test sources other than PA"},
+  {"cell": "GH", "domain": "graphic", "n": 30, "role": "negative", "subgroups": {"CGL test human designs not used by V2": 30}},
+  {"cell": "GM", "domain": "graphic", "n": 30, "role": "positive_partial", "subgroups": {"SDXL-inpaint inside human designs, region >= 5 %": 30}, "source": "CGL test sources other than GH"}
+ ],
+ "total_images": 360,
+ "draft1_total_images": 300,
+ "conditions": {"list": ["clean", "webp_q35", "avif_q25", "jpeg90+webp_q60", "social_v3_1280_webp75", "screenshot_v3_0.67_sharpen"],
+                "applied_to": "the stored original file (upload-realistic), before the detector's own processing; never seen in V3 training or development",
+                "scored_rows": 2160},
+ "precision_95pct_clopper_pearson": {
+  "n_120": {"0/120": [0.0, 0.030], "3/120": [0.005, 0.071], "6/120 (5 %)": [0.019, 0.106], "60/120 (50 %)": [0.407, 0.593], "96/120 (80 %)": [0.717, 0.867]},
+  "n_60": {"0/60": [0.0, 0.060], "3/60 (5 %)": [0.010, 0.139], "24/60 (40 %)": [0.276, 0.535], "30/60 (50 %)": [0.368, 0.632], "36/60 (60 %)": [0.465, 0.724], "48/60 (80 %)": [0.677, 0.892]},
+  "n_30": {"0/30": [0.0, 0.116], "1/30": [0.001, 0.172], "12/30 (40 %)": [0.227, 0.594], "15/30 (50 %)": [0.313, 0.687], "24/30 (80 %)": [0.614, 0.923]},
+  "meaning": "n 60: a rate near 0.5 is known to about +/- 0.13; n 30 (each sub-group, GH, GM): about +/- 0.19. Sub-group (per-generator / per-editor) results are descriptive only."
+ },
+ "indicators_prespecified": [
+  {"id": "P1", "what": "photo false positives", "cell": "PA (n 120)", "condition": "clean", "target": "rate <= 0.05 (<= 6/120) and 95 % upper <= 0.10"},
+  {"id": "P2", "what": "seen-family full AI photos", "cell": "PF_seen (n 60)", "condition": "clean", "target": "TPR >= 0.60 (>= 36/60)"},
+  {"id": "P3", "what": "unseen-family full AI photos", "cell": "PF_unseen (n 60)", "condition": "clean", "target": "TPR >= 0.40 (>= 24/60)"},
+  {"id": "P4", "what": "partial AI photos", "cell": "PP (n 60)", "condition": "clean", "target": "image-level TPR >= 0.40 (>= 24/60); pixel F1 >= 0.40 (descriptive)"},
+  {"id": "P5", "what": "graphics", "cell": "GH / GM (n 30 each)", "condition": "clean", "target": "GH FPR <= 0.05 (<= 1/30); GM TPR >= 0.50 (>= 15/30)"},
+  {"id": "P6", "what": "unseen compression", "cell": "all", "condition": "each pilot condition", "target": "negative FPR <= 0.10; TPR drop vs clean <= 0.15"},
+  {"id": "P7", "what": "laptop CPU runtime", "cell": "50 pilot images", "condition": "clean", "target": "median <= 6 s"}
+ ],
+ "comparators": ["V2 frozen bundle (unchanged; run on the pilot images after the V3 freeze)", "V3 global-only and fixed-fusion variants frozen at the same time (descriptive)"],
+ "not_used": "V1 COCO-trained models (owner decision 2026-12-13)",
+ "reporting": "every indicator reported met or not met with k/n and the 95 % interval, labelled PRELIMINARY PILOT; a fully powered confirmatory V3 evaluation needs a separate, larger sealed test (PROTOCOL_V3_DEV.md §9)"
+}

@@ -1,0 +1,96 @@
+{
+ "version": "V3 dataset selection rules 1.0 (2026-12-14)",
+ "status": "FROZEN 2026-12-14 from the owner's approval of the photo dataset strategy (items 3 and 4 of the 2026-12-14 decision) and of pilot design draft 2. The builders (v3data.py) read every count, salt, model pin and rule from this file and verify its sha256 against config/approvals_v3.json; any change needs a new owner approval and is recorded, never silent.",
+ "salts": {
+  "dev_sources": "aawf_v3|dev|oi_validation|2026-12-14",
+  "dev_assign": "aawf_v3|dev|assign|2026-12-14",
+  "dev_seed": "aawf_v3|dev|seed",
+  "pilot_sources": "aawf_v3|pilot|oi_test|2026-12-14",
+  "pilot_assign": "aawf_v3|pilot|assign|2026-12-14",
+  "pilot_seed": "aawf_v3|pilot|seed",
+  "openfake_rank": "aawf_v3|openfake_rank|2026-12-14",
+  "role": "aawf_v3|role"
+ },
+ "roles": {
+  "rule": "role of a source GROUP = int(sha256(salts.role + '|' + group)[:8], 16) % 100: < 60 train, < 80 calibration, else dev_eval. Applied to every V3 group and to every reused V2/V1 group (cf:..., ofprompt:..., oi_...).",
+  "train": 60, "calibration": 20, "dev_eval": 20,
+  "use": {"train": "model fitting and candidate selection (grouped cross-validation inside train only)",
+          "calibration": "Day 5 thresholds and probability calibration only; never fitted on",
+          "dev_eval": "final development evaluation of frozen-on-train candidates (G6); never used for fitting, selection or thresholds"}
+ },
+ "groups": "One group per source: an Open Images photo and everything derived from it (its authentic original, its re-encoded copy, its caption/label-generated fake, its inpainted version) share the group 'oi:<ImageID>'. OpenFake rows: group 'ofprompt:<prompt hash>' (V2 convention). Groups never span roles or cross-validation folds.",
+ "open_images": {
+  "licence": "CC BY 2.0 only (image-level licence column), as V1",
+  "coco_rule": "reject any photo whose Flickr id appears in COCO 2017 train or val (V1 rule)",
+  "min_side": 512,
+  "file": "RGB (colour) JPEG only, so the history-matched files can use the source's own quantisation tables",
+  "exif_orientation": "reject sources whose EXIF orientation is present and not 1 (masks are defined on the stored pixels)",
+  "near_duplicates": "reject a candidate whose normalised-512 pHash is within Hamming 8 of any registered image (V2 Gate rule)",
+  "mask_rule": "official segmentation mask, resized (nearest) to the stored image, restricted to the centre square; area measured on the centre square; within each source the mask closest to the centre of its stratum is used",
+  "strata": {"small": [0.01, 0.05], "medium": [0.05, 0.15], "large": [0.15, 0.35]},
+  "candidate_order": "sha256(salt + '|' + ImageID) ascending; deterministic, independent of image content and of any detector"
+ },
+ "storage": {
+  "original": "the file as downloaded (Open Images JPEG, OpenFake bytes); generated and edited images stored as their history-matched file",
+  "normalised": "V2 processing.normalise (centre square, LANCZOS to 512, PNG): the input of the reused V2 feature extractors",
+  "masks": "native-resolution mask (PNG, 255 = AI pixels) and its 512 centre-square version",
+  "raw_generator_output": "kept as PNG under raw/ for provenance only; never a training or evaluation input"
+ },
+ "history_matching": {
+  "rule": "A generated (fully AI) image is resized to its paired authentic photo's stored size (processing.normalise.match_native_size: centre crop to the aspect ratio, LANCZOS) and saved as JPEG with that photo's own quantisation tables and chroma subsampling. An inpainted image is composited at native resolution and saved the same way. The partial set also stores the authentic photo re-encoded once with its own tables (A_reenc), so a double-compression trace is present on both sides of that comparison.",
+  "pairing": {"oi_pairs": "the fake takes the history of its own source photo (same group)", "openfake_pairs": "fakes and reals sorted by rank are paired one-to-one; the fake takes its paired real's history (different groups; 'history_pair' recorded)", "pilot": "PF_seen fakes take the history of their own prompt-source photo; PP partials keep their source's history (the source photo itself is not in the pilot)"},
+  "not_matched_residuals": ["number of JPEG compressions (authentic: camera/Flickr + 0; fully AI: 1; partial and A_reenc: 2)", "EXIF / ICC metadata (authentic files may carry it; generated files do not)"],
+  "consequence": "V3 detectors read pixels only (EXIF orientation is applied by normalise; no other metadata is a feature). Training-time recompression augmentation (K_TRAIN_V3) applies on both sides. Metadata presence is reported descriptively by G2."
+ },
+ "prompts": {
+  "types": "half label prompts (V1 stage_F: 'a photograph of a X, a Y, a Z' from the first three segmentation labels of the source), half Localized Narratives captions of the same source (cleaned: leading 'in this image (we/I) can see' phrases removed, 'a photograph of' prefixed, truncated to 60 words)",
+  "assignment": "sources in rank order; each goes to the generator with the fewest assigned items; that generator's next prompt type alternates label / caption",
+  "unique": "no fully-AI prompt (lower-cased) is shared between the development data and the pilot; caption prompts are unique within each set; label prompts may repeat within a set (as in V1: they name object classes); a source whose planned prompt is missing or not allowed is skipped and the next source (by rank) takes the slot, so each generator keeps an exact 50/50 label/caption balance; spare sources: 5 % (development), 10 % (pilot), topped up automatically",
+  "inpainting": "'a photo of a <mask label>' (V1 stage_P; class names, so not unique)"
+ },
+ "generators": {
+  "sdxl": {"repo": "stabilityai/stable-diffusion-xl-base-1.0", "revision": "462165984030d82259a11f4367a4eed129e94a7b", "licence": "openrail++", "gated": false, "steps": 30, "guidance": 7.5, "dtype": "float16", "note": "V1 stage_F settings; add_watermarker=False"},
+  "flux_schnell": {"repo": "black-forest-labs/FLUX.1-schnell", "revision": "169573f54945f633efbe126a40a5676b4228363c", "licence": "apache-2.0", "gated": "auto (accept on Hugging Face)", "steps": 4, "guidance": 0.0, "dtype": "bfloat16 compute, float8_e4m3fn weight storage (layerwise casting) + model CPU offload", "note": "the bf16 transformer (about 23.8 GB) does not fit an L4; the same setting is used for the pilot and the development data"},
+  "pixart_sigma": {"repo": "PixArt-alpha/PixArt-Sigma-XL-2-1024-MS", "revision": "e102b3591cc82e97071b8b4cb90d834d0c487207", "licence": "openrail++", "gated": false, "steps": 20, "guidance": 4.5, "dtype": "float16", "note": "V2 settings"},
+  "playground_v25": {"repo": "playgroundai/playground-v2.5-1024px-aesthetic", "revision": "1e032f13f2fe6db2dc49947dbdbd196e753de573", "licence": "playground-v2dot5-community", "gated": false, "steps": 50, "guidance": 3.0, "dtype": "float16", "note": "model-card settings; add_watermarker=False"},
+  "sd35_medium": {"repo": "stabilityai/stable-diffusion-3.5-medium", "revision": "176701ef482b98425535f17ec987630f110c313c", "licence": "stabilityai-ai-community", "gated": "auto (accept on Hugging Face)", "steps": 40, "guidance": 4.5, "dtype": "bfloat16", "note": "optional: without access the development set uses the other four generators x 375"}
+ },
+ "editors": {
+  "sd2": {"repo": "sd2-community/stable-diffusion-2-inpainting", "revision": "5f74973cbb64c8568780732c17f43eb269d63a0d", "work_size": 512, "use": "development"},
+  "sdxl": {"repo": "diffusers/stable-diffusion-xl-1.0-inpainting-0.1", "revision": "115134f363124c53c7d878647567d04daf26e41e", "work_size": 1024, "use": "development and pilot (seen)"},
+  "kandinsky": {"repo": "kandinsky-community/kandinsky-2-2-decoder-inpaint", "revision": "db790ad5cbcabed886f069ef2710774657621702", "work_size": 512, "use": "pilot only (unseen family)"},
+  "settings": "V1 GEN: 30 steps, guidance 7.5, SDXL strength 0.99; the centre square is resized to the editor's working size, the output resized back to native and composited with V1's feathered alpha; black (safety-checker) outputs: one retry with the next seed, then discarded and recorded; editors are balanced within each mask stratum (rank order, alternating)"
+ },
+ "resolution_buckets": [[1024, 1024], [1152, 896], [896, 1152], [1216, 832], [832, 1216], [1344, 768], [768, 1344]],
+ "resolution_rule": "generate at the bucket whose aspect ratio is closest (log ratio) to the paired source photo, then history-match to the source size",
+ "development": {
+  "open_images_split": "validation (V1 used 250 of its photos: excluded by id, sha256 and pHash)",
+  "pairs": 1500,
+  "pair_generators": ["sdxl", "flux_schnell", "pixart_sigma", "playground_v25", "sd35_medium"],
+  "per_generator": 300,
+  "fallback_without_sd35": {"pair_generators": ["sdxl", "flux_schnell", "pixart_sigma", "playground_v25"], "per_generator": 375},
+  "partial": 600,
+  "partial_editors": {"sd2": 300, "sdxl": 300},
+  "partial_strata_cycle": ["small", "medium", "large", "medium", "large"],
+  "openfake": {"config": "core", "split": "validation", "fakes": 600, "reals": 600, "fake_rule": "label fake; model not 'reddit'; no unseen family (eval/families.py); strict photo prompt (V2 prompt_domain == 'photo'); at most 60 per model", "real_rule": "label real; original RGB JPEG; caption empty or strict photo; at most 300 per real source", "per_model_cap": 60, "per_real_source_cap": 300, "why_validation": "originals are needed for history matching; the V2 traindev OpenFake images are stored normalised only, and indexing the 608-file (3 TB) train split for them is not practical; the validation split is used by neither V2 sealed nor the pilot (test split)"},
+  "community_forensics": "not rebuilt: the V2 development images and features are reused; inclusion, exclusion and a 25 % cap are compared on Day 3 by the fixed selection measure",
+  "reused_v2": "V2 traindev_v1 + v1_250src features (all roles by the role rule)"
+ },
+ "pilot": {
+  "design": "config/v3_pilot_design.json draft 2 (approved 2026-12-14): PA 120, PF_seen 60 (sdxl 30, flux_schnell 30), PF_unseen 60 (z-image-turbo 30, gpt-image-1.5 30), PP 60 (sdxl 30, kandinsky 30; per editor 15 medium + 15 large), GH 30, GM 30 = 360",
+  "open_images_split": "test (V2 sealed photo sources excluded by id)",
+  "source_roles": "separate Open Images test sources for PA (120), PF_seen prompts (60) and PP (60); built in the order PP, PA, PF so mask-bearing sources are chosen first",
+  "openfake": {"config": "core", "split": "test", "models": {"z-image-turbo": ["z-image-turbo"], "gpt-image-1.5": ["gpt-image-1.5"]}, "rule": "label fake; strict photo prompt; prompt hash and row id not in the V2 sealed list; ranked by sha256(salts.openfake_rank|cell|row_id); shortfall stops the build (never shrunk, never replaced without approval)"},
+  "graphics": "CGL test partition (V2 _split_rule('test')), ids of the V2 sealed graphics excluded; 60 designs taken in V2 stream order: the first 30 (sorted by file) are GH, the next 30 are GM sources; GM = V2 mixed_inpaint with SDXL-inpaint, strata medium/large. The stored original of GH and GM is the V2-normalised 512 PNG (V2 graphic pipeline, the comparator branch), so both graphic cells share one processing history.",
+  "seal": "after the counts equal the design and the disjointness check passes: PILOT_SEALED.json (manifest sha256) in the pilot folder; config/v3_pilot_exclusions.json on Drive (identifiers and pHashes only) for the development builder; day2_pilot_record.json (counts and hashes only) for the laptop",
+  "scope": "photo authenticity (authentic, fully AI, AI-inpainted) and graphics (human, AI-inpainted). NOT covered: conventional (non-AI) photo or graphic edits, fully AI graphics. The pilot is preliminary evidence only."
+ },
+ "exclusions": [
+  "V2 test exclusion list (config/v2_test_exclusions.json, byte-exact V2 copy): the 250 V1 Open Images sources (id, pHash), every V1 image (sha256), external cases incl. EXT-001 (sha256, pHash); excluded source datasets (COCO-derived, SuSy, CIFAKE, F-series)",
+  "V2 sealed identifier list (owner export, config/v2_sealed_exclusions.json on Drive; read only through v3guard.read_id_list; content never printed)",
+  "V2 training/development images (MyDrive/AAWF_indicator_v2/traindev_v1/traindev: ids, sha256, pHash)",
+  "for the development data: the sealed V3 pilot (config/v3_pilot_exclusions.json)",
+  "unseen-test generator families (eval/families.py UNSEEN_FAMILIES) in every development row",
+  "COCO-derived data; EXT-001 is never a sample"
+ ]
+}

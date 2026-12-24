@@ -1,0 +1,35 @@
+{
+ "run": "2026-12-18T00:38:11",
+ "results": {
+  "t_approvals": {
+   "pass": true,
+   "detail": "all three APPROVED 2026-12-14 (0cd51f174927, b25cff7a13f4, c5ec4e42d252); PENDING and changed files refused",
+   "s": 0.0
+  },
+  "t_guard_id_lists": {
+   "pass": true,
+   "detail": "exact names only; refused folders refused",
+   "s": 0.0
+  },
+  "t_criteria_clarifications": {
+   "pass": true,
+   "detail": "G2 inverted 0.125 fails; CP bound exact; allowed fp 36->0, 120->5, 127->6, 149->7, 470->23 (n<36 not evaluable); ECE bins; G1 part B detects 7 overlap kinds; criteria text complete",
+   "s": 1.9
+  },
+  "t_pilot_and_dev": {
+   "pass": true,
+   "detail": "pilot 360 sealed (95.8 s); dev {'A': 100, 'A_reenc': 40, 'of_real': 40, 'of_fake': 40, 'F': 60, 'P': 40}; G1 pass, planted overlaps detected; planted file-property shortcut fails G2; G2 (AUC, control) {'oi_pairs': (0.5, 1.0), 'oi_partial': (0.5, 1.0), 'oi_partial_reenc': (0.5, 1.0), 'openfake_pairs': (0.5, 1.0), 'photo_pooled': (0.5, 1.0)}",
+   "s": 170.9
+  },
+  "t_overrides_refused": {
+   "pass": true,
+   "detail": "refused outside dry mode",
+   "s": 0.0
+  },
+  "t_notebooks": {
+   "pass": true,
+   "detail": "both pinned to 25cb5b3d7552; CONFIRM_FULL_RUN guard present; dev notebook never names the pilot folder",
+   "s": 0.0
+  }
+ }
+}

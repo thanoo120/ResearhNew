@@ -1,0 +1,30 @@
+{
+ "id": "V3-criteria amendment A1 (G3 b family eligibility)",
+ "approved_on": "2026-12-16",
+ "approved_by": "project owner, chat message 2026-12-16 ('Decision 2 — G3(b) amendment approved in principle', with the exact rule below)",
+ "timing": "post-data, pre-model-fitting: the Day-2 development data exist (results/day2, reviewed 2026-12-16); no Day-3 feature, model or score exists. Family eligibility is determined from dataset counts only (global_head/v3_train.py writes families.json before any model is fitted and refuses to continue if a later run would change it).",
+ "amends": {
+  "file": "config/v3_dev_criteria.json (draft 4, APPROVED 2026-12-14; file NOT modified)",
+  "sha256": "c5ec4e42d252749580769603c8e901380733020a8c0e658a4e1cd912ad12e78e",
+  "gate": "G3, criterion (b) only"
+ },
+ "rationale": "The frozen criteria define a 'modern' family at >= 10 train-role full-AI images (common.families) but make any rate on < 30 images 'not evaluable' = NOT MET (common.minimum_n). From the Day-2 counts about five OpenFake families (chroma, cyberrealistic-pony-v14.0, grok-2-image-1212, qwen-image, sd-turbo) have 10-29 train-role images, so the literal G3 (b) would be NOT MET by construction, independent of detector performance. The amendment removes that contradiction for the primary verdict without changing any target, and keeps the original rule's verdict.",
+ "rule": {
+  "primary_g3b_families": "modern generator families (criteria common.families: non-GAN; family mapping eval/families_v3.py as in the approved Day-3 spec) with at least 30 DISTINCT eligible evaluation images",
+  "eligible_evaluation_image": "a train-role, clean-condition, photo full-AI image of the family (the LOGO test positives of criteria G3 b_logo, pooled over the 5 outer folds); counted once per distinct image (sha256): degraded/augmented versions and duplicate rows of the same image are not counted",
+  "min_distinct_images": 30,
+  "targets_unchanged": "mean LOGO TPR over the primary families >= 0.60 AND minimum >= 0.30",
+  "smaller_families": "modern families with 10-29 distinct images: LOGO TPR reported separately as descriptive results; never excluded or included on the basis of performance",
+  "eligibility_from_counts_only": "the family list is fixed from counts before any model result (families.json, written before the first fit; its family lists are re-checked on every later run)",
+  "planned_generators_check": "the five planned V3 generator families (sdxl, flux, pixart, playground, sd3) must each have >= 30 distinct eligible images; Day-2 counts (V3 F, train role): sdxl 348, flux 170, pixart 189, playground 182, sd3 177",
+  "original_rule_kept": "the original G3 (b) (all modern families >= 10 images, minimum_n 30) is computed and reported with its verdict beside the amended verdict (G3.json: b_original_*, b_amended_*); overall G3 is reported both ways (pass = amended primary, pass_original_rule)",
+  "not_changed": "G3 (a), (c), (d), (e), G0-G2, G4-G8, the selection measure of PROTOCOL §7 (mean LOGO TPR over modern families with >= 10 images, as in the approved Day-3 spec), thresholds, folds, roles, data"
+ },
+ "configuration_hashes_at_approval": {
+  "config/v3_dev_criteria.json": "c5ec4e42d252749580769603c8e901380733020a8c0e658a4e1cd912ad12e78e",
+  "config/v3_dataset_rules.json": "b25cff7a13f40e5fff847d5f4bddee486b403870c5886d459a580c5d1c746447",
+  "config/v3_pilot_design.json": "0cd51f174927e2df3604c454a9d46792f16dd135d0b874749e8c622834df30cc",
+  "config/v3_day3_spec.json": "4b0bde8306de749aafffc9cd8e2fc5cab3d51268225586e4ac47293f459159ad",
+  "day2_package": "25cb5b3d75520557a1d43cbf48cae54a2a9e1f750f116398a325a2eeb07c1b09"
+ }
+}

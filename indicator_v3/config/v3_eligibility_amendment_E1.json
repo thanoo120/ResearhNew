@@ -1,0 +1,36 @@
+{
+ "id": "E1",
+ "title": "V3 dataset eligibility amendment E1: V1 held-out-split images reused through V2 v1_250src are not V3 development data",
+ "status_note": "PROPOSED 2026-12-18 by Claude after incident D3-002. NOT ACTIVE: it takes effect only when config/approvals_v3.json holds an APPROVED entry 'eligibility_amendment_E1' with the sha256 of this file, recorded from the owner's explicit decision. Without it no image is excluded and the Day-3 preflight keeps failing.",
+ "timing": "post-data, pre-model-fitting. No V3 model, candidate, selection, threshold or gate result exists (incident D3-001: the only training artifact was an invalid, empty families.json, quarantined). The rule is defined from provenance metadata (V1 split), never from any score or outcome.",
+ "conflict_resolved": [
+  "config/v3_day3_spec.json (APPROVED 4b0bde83) counts all 1,000 V2 v1_250src images (3,750 V2 image rows, 3,749 distinct sha256) as reused V2 development data, with 6 new codec conditions to be extracted from their stored files.",
+  "PROTOCOL_V3_DEV.md section 3 and v3guard.py refuse every path with a 'heldout' component and list 'V1 held-out records' as protected material.",
+  "The frozen V2 protocol (PROTOCOL_V2.md, data table: 'V1 data | 250-source set, without Kandinsky and without V') used all 250 V1 sources, including the 34 sources of the V1 held-out split (V1 devgen verification.json groups_per_split train 178 / dev 38 / heldout 34), as V2 development data after the single V1 held-out evaluation (2026-12-05). V3 never re-examined that choice; the two V3 rules therefore conflict for exactly these images."
+ ],
+ "rule": {
+  "text": "Every V2-reused image whose V1 split is 'heldout' (equivalently: whose source image path is refused by v3guard because it lies under AAWF_indicator_v1/devgen/images/heldout/) is excluded from ALL V3 development use (training, thresholds, selection, G3/G4, probes, calibration, dev_eval, fusion), with ALL its rows: the 15 reused V2 feature rows and any codec row. The guard is unchanged; the protected folder is never read, renamed or copied.",
+  "origins": ["v2", "v2_ext"],
+  "field": "v1_split",
+  "values": ["heldout"]
+ },
+ "expected_effect": {
+  "why_127": "Cell 10c reported 127 incomplete images, all lacking exactly the 6 codec conditions (762 rows = the D3-001 shortfall), and the guard refused a source under devgen/images/heldout/. Of the 1,750 V1 devgen rows V2 could use (no Kandinsky, no V), 238 lie under images/heldout/ (34 sources x 7); V2's usage.json kept 1,000 of the 1,750, so 127 held-out-split images is consistent. The code stops if the rule matches any other number.",
+  "verification_before_fitting": "cell 10b-audit (protected_source_audit.json, counts only) must show protected images == 127 == V1 held-out split images, 0 eligible incomplete images, and the existing v2ext_v1_250src folder built from the eligible rows only; preflight checks the counts below exactly."
+ },
+ "expected_excluded_images": 127,
+ "excluded_rows_present": {"v2": 1905},
+ "spec_rows": {"v3_dev": 107964, "v2_ext": 22500, "v2": 56250},
+ "expected_rows_after": {"v3_dev": 107964, "v2_ext": 21738, "v2": 54345},
+ "row_arithmetic": "v2: (3,750 - 127) x 15 = 54,345; v2_ext: (3,750 - 127) x 6 = 21,738 (= 16,500 traindev_v1 + 5,238 v1_250src, already extracted); v3_dev unchanged 5,998 x 18 = 107,964; total 184,047 (spec 186,714 - 1,905 - 762).",
+ "unchanged": ["G0-G8 criteria (c5ec4e42)", "amendment A1 (ff5ed3c1)", "Day-3 spec file (4b0bde83) and candidate grid", "approved targets", "roles (hash of group) of every remaining image", "v3guard.py", "every extracted feature folder (nothing deleted; the excluded rows stay on Drive, masked)", "V1, V2, F3, the sealed V3 pilot, the thesis checkpoint"],
+ "disclosed_history": [
+  "Day 1 diagnosis (2026-12-13) used the 56,250 V2 feature rows, including the 15 rows of these images, as V2 development data; it is descriptive and is not re-run.",
+  "No V3 code has read any image file under devgen/images/heldout/: the guard refused the 10c recovery before any file was opened (AUDIT_HISTORY_V3.md, AUD-V3-005)."
+ ],
+ "scientific_consequence": "About 3% fewer reused V2 images (127 of 3,750; V1 A/N/P/F only). V1 images carry no planned modern generator family except SDXL (V1 F, at most 29 used in V2), so the five planned families stay well above 30. Reported as a limitation in the Day-3 summary.",
+ "alternatives_not_proposed": {
+  "B_scoped_guard_exception": "allow the extractor to read the 127 held-out-split files: rejected, it weakens the access guard and reads V1 held-out material.",
+  "C_keep_15_rows_without_codec_rows": "keep the reused rows and train without their 6 codec conditions: rejected as primary, it breaks the approved rule that every image has all 18 training conditions and still trains on V1 held-out material that V3's own access rules protect."
+ }
+}
